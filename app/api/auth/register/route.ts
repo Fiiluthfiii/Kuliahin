@@ -6,11 +6,9 @@ export async function POST(request: Request) {
   try {
     const { name, email, password } = await request.json();
 
-    console.log("📝 Register attempt:", email);
 
     // Validasi input
     if (!name || !email || !password) {
-      console.log("❌ Missing fields");
       return NextResponse.json(
         { error: "Semua field harus diisi" },
         { status: 400 }
@@ -20,7 +18,6 @@ export async function POST(request: Request) {
     // Validasi format email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      console.log("❌ Invalid email format");
       return NextResponse.json(
         { error: "Format email tidak valid" },
         { status: 400 }
@@ -29,7 +26,6 @@ export async function POST(request: Request) {
 
     // Validasi panjang password
     if (password.length < 8) {
-      console.log("❌ Password too short");
       return NextResponse.json(
         { error: "Password minimal 8 karakter" },
         { status: 400 }
@@ -42,7 +38,6 @@ export async function POST(request: Request) {
     });
 
     if (existingUser) {
-      console.log("❌ Email already exists:", email);
       return NextResponse.json(
         { error: "Email sudah terdaftar" },
         { status: 400 }
@@ -50,9 +45,7 @@ export async function POST(request: Request) {
     }
 
     // Hash password
-    console.log("🔐 Hashing password...");
     const hashedPassword = await bcrypt.hash(password, 12);
-    console.log("✅ Password hashed, length:", hashedPassword.length);
 
     // Buat user baru
     const user = await prisma.user.create({
@@ -63,7 +56,6 @@ export async function POST(request: Request) {
       },
     });
 
-    console.log("✅ User created successfully:", user.email);
 
     return NextResponse.json(
       {

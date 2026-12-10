@@ -8,7 +8,7 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Image 
-              src="/images/logos/logo-kuliahin.png" 
+              src="/images/logos/LOGO-KULIAHIN.png" 
               alt="Logo Kuliahin" 
               width={40} 
               height={40}
@@ -40,7 +40,7 @@ export default function Home() {
           </h1>
           
           <p className="text-lg text-[#475569] mb-8 max-w-2xl mx-auto">
-            Sinkronkan perkuliahan, pantau batas absen, kelola deadline tugas, dan simpan bukti kehadiran foto secara aman di cloud.
+            Ambil tugas dari Moodle dan Google Classroom, pantau batas absen, simpan bukti kehadiran, lalu kirim jadwal dan deadline ke Google Calendar.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
@@ -64,7 +64,7 @@ export default function Home() {
                 </svg>
               </div>
               <h3 className="font-bold text-[#0F172A] mb-2">Jadwal Terstruktur</h3>
-              <p className="text-sm text-[#475569]">Tampilan kalender mingguan dengan reminder otomatis sebelum kuliah dimulai</p>
+              <p className="text-sm text-[#475569]">Tampilan kalender mingguan, dengan pengingat sebelum kelas lewat Google Calendar</p>
             </div>
 
             <div className="bg-white rounded-2xl p-6 shadow-lg">
@@ -85,25 +85,25 @@ export default function Home() {
                 </svg>
               </div>
               <h3 className="font-bold text-[#0F172A] mb-2">Pelacak Deadline</h3>
-              <p className="text-sm text-[#475569]">Kelola tugas dengan prioritas dan notifikasi mendekati deadline</p>
+              <p className="text-sm text-[#475569]">Kelola tugas dengan prioritas, dengan pengingat deadline lewat Google Calendar</p>
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="mt-16 flex items-center justify-center gap-8">
+          {/* Integrasi */}
+          <div className="mt-16 flex items-center justify-center gap-4 sm:gap-8">
             <div>
-              <div className="text-3xl font-extrabold text-[#4338CA]">14,200+</div>
-              <div className="text-sm text-[#475569]">Mahasiswa Aktif</div>
+              <div className="text-base sm:text-2xl font-extrabold text-[#4338CA]">Moodle</div>
+              <div className="text-xs sm:text-sm text-[#475569]">Tugas e-learning</div>
             </div>
             <div className="w-px h-12 bg-[#E2E8F0]"></div>
             <div>
-              <div className="text-3xl font-extrabold text-[#4338CA]">50+</div>
-              <div className="text-sm text-[#475569]">Kampus Indonesia</div>
+              <div className="text-base sm:text-2xl font-extrabold text-[#4338CA]">Classroom</div>
+              <div className="text-xs sm:text-sm text-[#475569]">Tugas & status</div>
             </div>
             <div className="w-px h-12 bg-[#E2E8F0]"></div>
             <div>
-              <div className="text-3xl font-extrabold text-[#4338CA]">100%</div>
-              <div className="text-sm text-[#475569]">Data Terisolasi</div>
+              <div className="text-base sm:text-2xl font-extrabold text-[#4338CA]">Calendar</div>
+              <div className="text-xs sm:text-sm text-[#475569]">Jadwal & deadline</div>
             </div>
           </div>
         </div>
@@ -112,7 +112,8 @@ export default function Home() {
       {/* Footer */}
       <footer className="bg-white border-t border-[#E2E8F0] py-6">
         <div className="max-w-6xl mx-auto px-4 text-center text-sm text-[#94A3B8]">
-          <p>&copy; 2024 Kuliahin. Platform manajemen akademik untuk mahasiswa Indonesia.</p>
+          <p>&copy; {new Date().getFullYear()} Kuliahin. Platform manajemen akademik untuk mahasiswa Indonesia.</p>
+          <a href="/kebijakan-privasi" className="mt-2 inline-block font-semibold text-[#4338CA] hover:underline">Kebijakan Privasi</a>
         </div>
       </footer>
     </div>

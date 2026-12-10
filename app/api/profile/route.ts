@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
 export async function GET() {
@@ -57,7 +57,6 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json();
-    console.log('📝 Received update request:', JSON.stringify(body, null, 2));
 
     // Build update data - only include fields that exist in schema
     const updateData: Record<string, any> = {};
@@ -73,7 +72,7 @@ export async function PATCH(request: Request) {
     // Helper function to safely add number field
     const addNumberField = (key: string, value: any) => {
       if (value !== undefined && value !== null) {
-        const trimmed = String(value).trim();
+        const trimmed = String(value).trim().replace(',', '.'); // terima format Indonesia "3,82"
         if (trimmed === '' || trimmed === 'null') {
           updateData[key] = null;
         } else {
@@ -108,11 +107,9 @@ export async function PATCH(request: Request) {
     addNumberField('ips', body.ips);
     addNumberField('targetIps', body.targetIps);
 
-    console.log('💾 Will update with:', JSON.stringify(updateData, null, 2));
 
     // Check if there's data to update
     if (Object.keys(updateData).length === 0) {
-      console.log('⚠️  No data to update');
       return NextResponse.json({ 
         success: true,
         message: 'No changes to save'
@@ -125,7 +122,6 @@ export async function PATCH(request: Request) {
       data: updateData
     });
 
-    console.log('✅ User updated successfully:', updatedUser.email);
 
     // Return updated user data
     return NextResponse.json({ 

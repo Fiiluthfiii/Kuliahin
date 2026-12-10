@@ -1,0 +1,25 @@
+.source-panel { padding:16px; margin-top:16px; background:#fff; border:1px solid #edf0f5; border-radius:14px; box-shadow:0 4px 12px rgba(31,48,87,.025); }
+.source-item + .source-item { padding-top:14px; margin-top:14px; border-top:1px solid #edf0f5; }
+.source-row { display:flex; align-items:center; gap:12px; }
+.source-row .source-icon { display:grid; flex:none; place-items:center; width:38px; height:38px; color:#3d2ecb; background:#eef0ff; border-radius:10px; font-size:20px; }
+.source-copy { flex:1; min-width:0; }
+.source-copy h2 { color:#1d2941; font-size:14px; }
+.source-copy p { margin-top:3px; color:#5c6c86; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
+.source-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; }
+.source-link-button { padding:7px 9px; color:#465773; background:transparent; border:0; border-radius:7px; font-size:11px; font-weight:600; }
+.source-link-button:hover { background:#f2f4f9; }
+.source-link-button:disabled { cursor:not-allowed; opacity:.6; }
+.source-steps { padding-left:18px; margin-top:12px; color:#465773; font-size:12px; line-height:1.55; list-style:decimal; }
+.source-steps li + li { margin-top:5px; }
+.source-steps a { color:#3d2ecb; font-weight:700; text-decoration:underline; }
+.task-modal .source-privacy { margin-top:8px; font-size:11px; }
+@media (max-width:620px) { .source-row { flex-wrap:wrap; }.source-copy { flex-basis:calc(100% - 50px); }.source-actions { width:100%; } }
+.google-card { padding:16px; margin-top:16px; }
+.google-card h3 { color:#1d2941; font-size:13px; }
+.google-card p { margin-top:5px; color:#5c6c86; font-size:11px; line-height:1.5; }
+.google-card .new-task-button { margin-top:11px; }
+.dashboard-sync { margin-top:14px; }
+.dashboard-sync p { padding:8px 12px; color:#465773; background:#fff; border:1px solid #edf0f5; border-radius:9px; font-size:12px; }
+.dashboard-sync p + p { margin-top:6px; }
+.dashboard-sync .error { color:#b3123f; background:#fff1f3; border-color:#ffdbe2; }
+.dashboard-sync a { font-weight:700; text-decoration:underline; }

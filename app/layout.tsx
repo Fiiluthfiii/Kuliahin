@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./course-modal.css";
+import "./task-sources.css";
+import "./task-board.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {

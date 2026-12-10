@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { checkPhoto, saveAttendance } from '@/lib/attendance';
+import { updateTask } from '@/lib/tasks';
 import { formatTimeRange, getTimeUntil, isScheduleNow, isScheduleUpcoming, formatDeadline, getPriorityLabel } from '@/lib/utils';
 
 type IconName =
@@ -57,7 +60,12 @@ interface DashboardClientProps {
 }
 
 export default function DashboardClient({ todaySchedules, tasks, attendanceStats, formattedDate }: DashboardClientProps) {
+  const router = useRouter();
   const [selectedTab, setSelectedTab] = useState("Belum Selesai");
+  const [savingTaskId, setSavingTaskId] = useState<string | null>(null);
+  const [selectedScheduleId, setSelectedScheduleId] = useState(
+    (todaySchedules.find((schedule) => isScheduleNow(schedule.startTime, schedule.endTime)) ?? todaySchedules[0])?.id
+  );
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -67,19 +75,34 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  const visibleTasks = selectedTab === "Semua" ? tasks : tasks.filter((task) => task.status !== 'completed');
+  const selectedSchedule = todaySchedules.find((schedule) => schedule.id === selectedScheduleId);
+
+  const handleToggleTask = async (task: Task) => {
+    setSavingTaskId(task.id);
+    try {
+      await updateTask(task.id, { status: task.status === 'completed' ? 'todo' : 'completed' });
+      router.refresh();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal memperbarui tugas');
+    } finally {
+      setSavingTaskId(null);
+    }
+  };
+
+  const clearPhoto = () => {
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    if (fileInputGalleryRef.current) fileInputGalleryRef.current.value = '';
+  };
+
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      alert('File harus berupa gambar');
-      return;
-    }
-
-    // Validate file size (max 10MB)
-    if (file.size > 10 * 1024 * 1024) {
-      alert('Ukuran file maksimal 10MB');
+    const problem = checkPhoto(file);
+    if (problem) {
+      alert(problem);
       return;
     }
 
@@ -99,35 +122,30 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
       return;
     }
 
+    if (!selectedSchedule) {
+      alert('Tidak ada jadwal kuliah hari ini. Catat presensi untuk hari lain di halaman Absensi.');
+      return;
+    }
+
     setUploading(true);
 
     try {
-      const formData = new FormData();
-      formData.append('photo', selectedFile);
-      formData.append('type', 'attendance');
+      const { photoError } = await saveAttendance(
+        { courseId: selectedSchedule.course.id, scheduleId: selectedSchedule.id, status: 'hadir' },
+        selectedFile
+      );
+      router.refresh();
 
-      const res = await fetch('/api/upload-photo', {
-        method: 'POST',
-        body: formData
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        alert('✅ Foto berhasil diunggah!');
-        
-        // Reset state
-        setSelectedFile(null);
-        setPreviewUrl(null);
-        if (fileInputGalleryRef.current) {
-          fileInputGalleryRef.current.value = '';
-        }
+      if (photoError) {
+        // Foto tetap dipilih supaya bisa dicoba lagi
+        alert(`Presensi hadir ${selectedSchedule.course.name} tersimpan, tetapi fotonya belum. ${photoError}`);
       } else {
-        const error = await res.json();
-        alert(error.error || 'Gagal mengunggah foto');
+        alert(`✅ Presensi hadir dan foto ${selectedSchedule.course.name} tersimpan!`);
+        clearPhoto();
       }
     } catch (error) {
-      console.error('Error uploading photo:', error);
-      alert('Terjadi kesalahan saat mengunggah foto');
+      console.error('Error saving attendance:', error);
+      alert(error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan presensi');
     } finally {
       setUploading(false);
     }
@@ -215,9 +233,9 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
                 <p>{formattedDate} <b>•</b> {todaySchedules.length} Sesi Pertemuan</p>
               </div>
             </div>
-            <button className="text-link" type="button">
+            <a className="text-link" href="/schedule">
               Lihat Kalender Lengkap <Icon name="arrow_forward" />
-            </button>
+            </a>
           </div>
           <div className="class-list">
             {todaySchedules.length === 0 ? (
@@ -255,7 +273,7 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
                       </div>
                     </div>
                     {isNow ? (
-                      <button className="primary-button attendance-button" type="button">
+                      <button className="primary-button attendance-button" type="button" onClick={() => { setSelectedScheduleId(schedule.id); openCamera(); }}>
                         <Icon name="camera_alt" />Ambil Foto Absensi
                       </button>
                     ) : isUpcoming ? (
@@ -298,12 +316,12 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
             </div>
           </div>
           <div className="task-list">
-            {tasks.length === 0 ? (
+            {visibleTasks.length === 0 ? (
               <div style={{ padding: '2rem', textAlign: 'center', color: '#666' }}>
                 Tidak ada tugas yang tersedia
               </div>
             ) : (
-              tasks.map((task) => {
+              visibleTasks.map((task) => {
                 const priority = task.deadline ? getPriorityLabel(task.deadline) : { label: 'Normal', tone: 'normal' as const };
                 
                 return (
@@ -315,6 +333,9 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
                     priority={priority.label}
                     type="Tugas Individu"
                     priorityTone={priority.tone}
+                    completed={task.status === 'completed'}
+                    saving={savingTaskId === task.id}
+                    onToggle={() => handleToggleTask(task)}
                   />
                 );
               })
@@ -367,7 +388,7 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
             <h2>Unggah Cepat Bukti Foto</h2>
           </div>
           <p className="panel-intro">
-            Ambil swafoto atau bukti presensi di ruang kuliah. Timestamp &amp; geotag disematkan otomatis.
+            Ambil swafoto atau bukti di ruang kuliah. Foto disimpan sebagai presensi hadir untuk sesi hari ini.
           </p>
           
           {/* Hidden file input for gallery */}
@@ -452,11 +473,7 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
                 </button>
                 <button 
                   className="secondary-button" 
-                  onClick={() => {
-                    setSelectedFile(null);
-                    setPreviewUrl(null);
-                    if (fileInputGalleryRef.current) fileInputGalleryRef.current.value = '';
-                  }}
+                  onClick={clearPhoto}
                   disabled={uploading}
                   type="button"
                 >
@@ -516,13 +533,28 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
             </div>
           )}
           
-          {todaySchedules.length > 0 && (
+          {selectedSchedule ? (
             <div className="selected-course">
-              <div className="selected-label">Mata Kuliah<br />Terpilih:</div>
-              <div>{todaySchedules[0].course.name}</div>
-              <div className="selected-label">Dosen Verifikator:</div>
-              <strong>{todaySchedules[0].course.lecturer || 'Belum ditentukan'}</strong>
+              <label className="selected-label" htmlFor="upload-schedule">Mata Kuliah<br />Terpilih:</label>
+              <select
+                id="upload-schedule"
+                value={selectedSchedule.id}
+                onChange={(event) => setSelectedScheduleId(event.target.value)}
+                disabled={uploading}
+              >
+                {todaySchedules.map((schedule) => (
+                  <option key={schedule.id} value={schedule.id}>
+                    {schedule.course.name} ({formatTimeRange(schedule.startTime, schedule.endTime)})
+                  </option>
+                ))}
+              </select>
+              <div className="selected-label">Dosen:</div>
+              <strong>{selectedSchedule.course.lecturer || 'Belum ditentukan'}</strong>
             </div>
+          ) : (
+            <p className="panel-intro">
+              Tidak ada jadwal kuliah hari ini. <a className="text-link" href="/attendance">Catat presensi hari lain</a>
+            </p>
           )}
         </section>
       </div>
@@ -537,6 +569,9 @@ function TaskItem({
   priority,
   type,
   priorityTone,
+  completed,
+  saving,
+  onToggle,
   group = false
 }: {
   title: string;
@@ -545,11 +580,14 @@ function TaskItem({
   priority: string;
   type: string;
   priorityTone: "urgent" | "medium" | "normal";
+  completed: boolean;
+  saving: boolean;
+  onToggle: () => void;
   group?: boolean;
 }) {
   return (
-    <article className="task-item">
-      <input type="checkbox" aria-label={`Tandai ${title} selesai`} />
+    <article className={`task-item ${completed ? 'completed' : ''}`}>
+      <input type="checkbox" checked={completed} disabled={saving} onChange={onToggle} aria-label={`Tandai ${title} selesai`} />
       <div className="task-content">
         <h3>{title}</h3>
         <div className={`task-due ${priorityTone}`}>{due}</div>

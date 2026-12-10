@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
+import { queueCalendarSync } from '@/lib/calendar';
 import { prisma } from '@/lib/prisma';
+import { parseScheduleRange } from '@/lib/utils';
+import { normalizeClassName } from '@/lib/course-class';
+
+// undefined = tidak diubah, kosong/tidak valid = null
+function toIntOrKeep(value: unknown, current: number | null): number | null {
+  if (value === undefined) return current;
+  const parsed = parseInt(String(value));
+  return Number.isNaN(parsed) ? null : parsed;
+}
 
 // GET all courses for the logged-in user
 export async function GET(request: NextRequest) {
@@ -44,7 +54,6 @@ export async function POST(request: NextRequest) {
     const userId = session.user.id;
     const body = await request.json();
 
-    console.log('POST /api/courses - Received body:', body);
 
     const {
       name,
@@ -55,7 +64,7 @@ export async function POST(request: NextRequest) {
       semester,
       totalSessions,
       maxAbsences,
-      schedules // Array of schedule objects: { dayOfWeek, startTime, endTime, room }
+      schedules // Array of { dayOfWeek, startTime: "HH:MM", endTime: "HH:MM", room } (WIB)
     } = body;
 
     // Validate required fields
@@ -64,48 +73,48 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Course name is required' }, { status: 400 });
     }
 
-    console.log('Creating course with data:', {
-      userId,
-      name,
-      code,
-      sks,
-      lecturer,
-      color,
-      semester,
-      totalSessions,
-      maxAbsences,
-      schedulesCount: schedules?.length || 0
-    });
+    const className = normalizeClassName(body.className);
+    if (className === undefined) {
+      return NextResponse.json({ error: 'Kelas hanya boleh berisi huruf, angka, dan tanda hubung, maksimal 12 karakter' }, { status: 400 });
+    }
 
     // Create course with schedules
     const courseData: any = {
       userId,
       name,
       code: code || null,
+      className,
       sks: sks ? parseInt(sks) : null,
       lecturer: lecturer || null,
       color: color || 'blue',
       semester: semester || null,
     };
 
-    // TEMPORARY: Comment out totalSessions and maxAbsences until Prisma is regenerated
-    // Uncomment after running: npm run prisma:generate
-    // if (totalSessions !== undefined && totalSessions !== null) {
-    //   courseData.totalSessions = parseInt(totalSessions);
-    // }
-    // if (maxAbsences !== undefined && maxAbsences !== null) {
-    //   courseData.maxAbsences = parseInt(maxAbsences);
-    // }
+    if (totalSessions !== undefined && totalSessions !== null) {
+      courseData.totalSessions = parseInt(totalSessions);
+    }
+    if (maxAbsences !== undefined && maxAbsences !== null) {
+      courseData.maxAbsences = parseInt(maxAbsences);
+    }
 
     if (schedules && schedules.length > 0) {
-      courseData.schedules = {
-        create: schedules.map((schedule: any) => ({
+      const scheduleRows = [];
+      for (const schedule of schedules) {
+        const range = parseScheduleRange(schedule.dayOfWeek, schedule.startTime, schedule.endTime);
+        if (!range) {
+          return NextResponse.json(
+            { error: 'Jadwal tidak valid: jam selesai harus setelah jam mulai' },
+            { status: 400 }
+          );
+        }
+        scheduleRows.push({
           dayOfWeek: schedule.dayOfWeek,
-          startTime: new Date(schedule.startTime),
-          endTime: new Date(schedule.endTime),
+          startTime: range.start,
+          endTime: range.end,
           room: schedule.room || null
-        }))
-      };
+        });
+      }
+      courseData.schedules = { create: scheduleRows };
     }
 
     const course = await prisma.course.create({
@@ -115,7 +124,7 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    console.log('Course created successfully:', course.id);
+    queueCalendarSync(userId);
     return NextResponse.json({ course, success: true }, { status: 201 });
   } catch (error: any) {
     console.error('Error creating course:', error);
@@ -145,7 +154,9 @@ export async function PUT(request: NextRequest) {
       sks,
       lecturer,
       color,
-      semester
+      semester,
+      totalSessions,
+      maxAbsences
     } = body;
 
     if (!id) {
@@ -161,22 +172,31 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Course not found' }, { status: 404 });
     }
 
+    const className = normalizeClassName(body.className);
+    if (className === undefined) {
+      return NextResponse.json({ error: 'Kelas hanya boleh berisi huruf, angka, dan tanda hubung, maksimal 12 karakter' }, { status: 400 });
+    }
+
     // Update course
     const course = await prisma.course.update({
       where: { id },
       data: {
         name: name || existingCourse.name,
         code: code !== undefined ? code : existingCourse.code,
-        sks: sks !== undefined ? parseInt(sks) : existingCourse.sks,
+        className: body.className !== undefined ? className : existingCourse.className,
+        sks: toIntOrKeep(sks, existingCourse.sks),
         lecturer: lecturer !== undefined ? lecturer : existingCourse.lecturer,
         color: color || existingCourse.color,
-        semester: semester !== undefined ? semester : existingCourse.semester
+        semester: semester !== undefined ? semester : existingCourse.semester,
+        totalSessions: toIntOrKeep(totalSessions, existingCourse.totalSessions),
+        maxAbsences: toIntOrKeep(maxAbsences, existingCourse.maxAbsences)
       },
       include: {
         schedules: true
       }
     });
 
+    queueCalendarSync(userId);
     return NextResponse.json({ course }, { status: 200 });
   } catch (error) {
     console.error('Error updating course:', error);
@@ -215,6 +235,7 @@ export async function DELETE(request: NextRequest) {
       where: { id }
     });
 
+    queueCalendarSync(userId);
     return NextResponse.json({ message: 'Course deleted successfully' }, { status: 200 });
   } catch (error) {
     console.error('Error deleting course:', error);

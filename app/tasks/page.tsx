@@ -1,8 +1,12 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { prisma } from '@/lib/prisma';
+import { taskSelect } from '@/lib/tasks';
 import { getCurrentSemester } from '@/lib/utils';
+import { getSourceStatuses } from '@/lib/source-status';
+import Sidebar from '@/app/components/Sidebar';
+import Topbar from '@/app/components/Topbar';
 import TasksClient from './TasksClient';
 
 export default async function TasksPage() {
@@ -14,15 +18,44 @@ export default async function TasksPage() {
 
   const userId = session.user.id;
 
-  // Fetch total SKS from courses
-  const courses = await prisma.course.findMany({
-    where: { userId },
-    select: { sks: true }
-  });
+  const [user, courses, tasks, sourceStatuses] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, image: true, major: true, faculty: true }
+    }),
+    prisma.course.findMany({
+      where: { userId },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' }
+    }),
+    prisma.task.findMany({
+      where: { userId },
+      select: taskSelect
+    }),
+    getSourceStatuses(userId)
+  ]);
 
-  const totalSKS = courses.reduce((sum, course) => sum + (course.sks || 0), 0);
-  const semester = getCurrentSemester();
+  if (!user) {
+    redirect('/login');
+  }
 
-  return <TasksClient totalSKS={totalSKS} semester={semester} />;
+  return (
+    <div className="dashboard-shell tasks-shell">
+      <Sidebar activeItem="Tugas Kuliah" />
+      <div className="dashboard-main">
+        <Topbar user={user} />
+        <TasksClient
+          initialTasks={tasks.map((task) => ({
+            ...task,
+            deadline: task.deadline?.toISOString() ?? null,
+            createdAt: task.createdAt.toISOString()
+          }))}
+          courses={courses}
+          semester={getCurrentSemester()}
+          faculty={user.faculty}
+          {...sourceStatuses}
+        />
+      </div>
+    </div>
+  );
 }
-

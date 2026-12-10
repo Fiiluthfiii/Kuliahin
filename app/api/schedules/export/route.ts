@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getWeeklyClass } from '@/lib/calendar-events';
+
+// Karakter khusus teks iCalendar (RFC 5545)
+const escapeText = (text: string) =>
+  text.replace(/\\/g, '\\\\').replace(/([;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
 
 export async function GET(request: Request) {
   try {
@@ -46,37 +51,24 @@ export async function GET(request: Request) {
     ];
 
     schedules.forEach(({ course, schedule }) => {
-      const startDate = new Date(schedule.startTime);
-      const endDate = new Date(schedule.endTime);
+      const weekly = getWeeklyClass(schedule, course);
+      if (!weekly) return;
       
       // Format date for iCal (YYYYMMDDTHHMMSS)
       const formatDate = (date: Date) => {
         return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
       };
 
-      // Get recurrence rule for weekly events
-      const dayMap: Record<string, string> = {
-        'Minggu': 'SU',
-        'Senin': 'MO',
-        'Selasa': 'TU',
-        'Rabu': 'WE',
-        'Kamis': 'TH',
-        'Jumat': 'FR',
-        'Sabtu': 'SA'
-      };
-
-      const rrule = `FREQ=WEEKLY;BYDAY=${dayMap[schedule.dayOfWeek]};COUNT=16`; // 16 weeks per semester
-
       icsContent.push(
         'BEGIN:VEVENT',
         `UID:${schedule.id}@kuliahin.app`,
         `DTSTAMP:${formatDate(new Date())}`,
-        `DTSTART:${formatDate(startDate)}`,
-        `DTEND:${formatDate(endDate)}`,
-        `RRULE:${rrule}`,
-        `SUMMARY:${course.name}`,
-        `DESCRIPTION:Kode: ${course.code || '-'}\\nDosen: ${course.lecturer || '-'}\\nSKS: ${course.sks || '-'}`,
-        `LOCATION:${schedule.room || 'TBA'}`,
+        `DTSTART:${formatDate(weekly.start)}`,
+        `DTEND:${formatDate(weekly.end)}`,
+        `RRULE:${weekly.rrule}`,
+        `SUMMARY:${escapeText(course.name)}`,
+        `DESCRIPTION:${escapeText(weekly.description)}`,
+        `LOCATION:${escapeText(schedule.room || 'TBA')}`,
         'STATUS:CONFIRMED',
         'TRANSP:OPAQUE',
         'END:VEVENT'

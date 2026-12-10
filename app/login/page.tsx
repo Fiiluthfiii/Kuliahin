@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { signIn } from "next-auth/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
@@ -12,6 +12,19 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  // NextAuth mengirim kegagalan login Google kembali ke halaman ini lewat ?error=
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (!code) return;
+    setError(
+      code === "OAuthAccountNotLinked"
+        ? "Email ini sudah terdaftar dengan password. Masuk dengan password dulu, lalu hubungkan Google di Profil & Pengaturan."
+        : code === "AccessDenied"
+          ? "Login Google dibatalkan atau tidak diizinkan."
+          : "Login gagal. Silakan coba lagi."
+    );
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,7 +145,6 @@ export default function LoginPage() {
                 <h2 className="text-xl font-extrabold text-[#0F172A]">
                   Selamat Datang Kembali di Kuliahin
                 </h2>
-                <span className="text-[10px] text-[#94A3B8] whitespace-nowrap ml-2">Semester Ganjil 2024/2025</span>
               </div>
               <p className="text-sm text-[#475569]">
                 Masuk untuk mengelola jadwal kuliah, tugas, dan presensi foto Anda.
@@ -194,7 +206,7 @@ export default function LoginPage() {
                   </div>
                   <input
                     type="email"
-                    placeholder="admin@seacant.com"
+                    placeholder="nama@email.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required

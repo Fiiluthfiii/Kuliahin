@@ -308,9 +308,7 @@ export default function RegisterPage() {
               />
               <label htmlFor="terms" className="ml-2 text-xs text-[#475569] leading-relaxed">
                 Saya menyetujui{' '}
-                <a href="#" className="text-[#4338CA] hover:underline font-semibold">Ketentuan Layanan</a>
-                {' '}dan{' '}
-                <a href="#" className="text-[#4338CA] hover:underline font-semibold">Kebijakan Privasi</a>
+                <a href="/kebijakan-privasi" target="_blank" className="text-[#4338CA] hover:underline font-semibold">Kebijakan Privasi</a>
                 {' '}Kuliahin mengenai perlindungan serta penyimpanan data perkuliahan pribadi saya.
               </label>
             </div>

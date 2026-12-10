@@ -2,17 +2,21 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import LogoutButton from "@/app/components/LogoutButton";
 import { useRouter } from "next/navigation";
+import type { CalendarStatus } from "@/lib/calendar";
+import { getMinutesOfDayWIB, isScheduleNow } from "@/lib/utils";
+import CalendarSync from "./CalendarSync";
 
 type IconName =
   | "dashboard" | "calendar_today" | "check_box" | "photo_camera" | "menu_book" | "settings" | "logout"
   | "search" | "notifications" | "calendar_month" | "view_module" | "format_list_bulleted" | "expand_more"
   | "tune" | "cloud_download" | "add" | "access_time" | "event_available" | "science" | "assessment"
   | "location_on" | "person" | "laptop_mac" | "meeting_room" | "groups" | "save" | "link" | "sync"
-  | "arrow_forward" | "camera_alt";
+  | "arrow_forward" | "camera_alt" | "school";
 
-function Icon({ name, className = "" }: { name: IconName; className?: string }) {
-  return <span aria-hidden="true" className={`material-icons ${className}`}>{name}</span>;
+function Icon({ name, className = "", style }: { name: IconName; className?: string; style?: React.CSSProperties }) {
+  return <span aria-hidden="true" className={`material-icons ${className}`} style={style}>{name}</span>;
 }
 
 interface UserData {
@@ -39,6 +43,7 @@ interface ScheduleData {
 
 interface Stats {
   totalSKS: number;
+  totalCourses: number;
   totalClasses: number;
   todayClasses: number;
   totalHoursPerWeek: string;
@@ -54,6 +59,7 @@ interface ScheduleClientProps {
   semester: string;
   userInitials: string;
   currentDay: string;
+  calendarStatus: CalendarStatus | null;
 }
 
 const navItems: { label: string; icon: IconName; href: string }[] = [
@@ -68,19 +74,21 @@ const navItems: { label: string; icon: IconName; href: string }[] = [
 const days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 const hours = ["07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
 
+// Warna yang bisa dipilih pengguna -> warna yang punya gaya di kalender
 const colorToneMap: Record<string, string> = {
   blue: "blue",
+  cyan: "blue",
   green: "green",
+  teal: "green",
   purple: "purple",
+  violet: "purple",
   lavender: "lavender",
+  indigo: "lavender",
   orange: "orange",
+  yellow: "orange",
   pink: "pink",
-  red: "red",
-  yellow: "yellow",
+  red: "pink",
   slate: "slate",
-  indigo: "indigo",
-  teal: "teal",
-  cyan: "cyan",
 };
 
 export default function ScheduleClient({
@@ -91,7 +99,8 @@ export default function ScheduleClient({
   formattedDate,
   semester,
   userInitials,
-  currentDay
+  currentDay,
+  calendarStatus
 }: ScheduleClientProps) {
   const router = useRouter();
   const [view, setView] = useState("grid");
@@ -131,31 +140,8 @@ export default function ScheduleClient({
 
   // Calculate position for calendar grid
   const getCalendarPosition = (startTime: string, endTime: string) => {
-    const start = new Date(startTime);
-    const end = new Date(endTime);
-    
-    // Get hours in WIB (Asia/Jakarta timezone)
-    const startHourWIB = parseInt(start.toLocaleTimeString('id-ID', { 
-      hour: '2-digit', 
-      hour12: false,
-      timeZone: 'Asia/Jakarta'
-    }));
-    const startMinWIB = parseInt(start.toLocaleTimeString('id-ID', { 
-      minute: '2-digit',
-      timeZone: 'Asia/Jakarta'
-    }));
-    const endHourWIB = parseInt(end.toLocaleTimeString('id-ID', { 
-      hour: '2-digit', 
-      hour12: false,
-      timeZone: 'Asia/Jakarta'
-    }));
-    const endMinWIB = parseInt(end.toLocaleTimeString('id-ID', { 
-      minute: '2-digit',
-      timeZone: 'Asia/Jakarta'
-    }));
-    
-    const startHour = startHourWIB + startMinWIB / 60;
-    const endHour = endHourWIB + endMinWIB / 60;
+    const startHour = getMinutesOfDayWIB(startTime) / 60;
+    const endHour = getMinutesOfDayWIB(endTime) / 60;
     
     // Base hour is 7:00 AM
     const top = (startHour - 7) * 80; // 80px per hour
@@ -165,22 +151,15 @@ export default function ScheduleClient({
   };
 
   // Check if schedule is currently active
-  const isCurrentClass = (startTime: string, endTime: string) => {
-    const now = new Date();
-    const start = new Date(startTime);
-    const end = new Date(endTime);
-    
-    const isToday = selectedDay === currentDay;
-    return isToday && now >= start && now <= end;
-  };
+  const isCurrentClass = (dayOfWeek: string, startTime: string, endTime: string) =>
+    dayOfWeek === currentDay && isScheduleNow(startTime, endTime);
 
   // Get day index
   const getDayIndex = (dayName: string) => days.indexOf(dayName);
 
   // Get current time position
   const getCurrentTimePosition = () => {
-    const now = new Date();
-    const currentHour = now.getHours() + now.getMinutes() / 60;
+    const currentHour = getMinutesOfDayWIB() / 60;
     return (currentHour - 7) * 80;
   };
 
@@ -302,10 +281,7 @@ export default function ScheduleClient({
             <div>{semester}</div>
             <strong>{stats.totalSKS} SKS Aktif</strong>
           </div>
-          <button className="logout-button" type="button">
-            <Icon name="logout" />
-            <span>Keluar</span>
-          </button>
+          <LogoutButton />
         </div>
       </aside>
 
@@ -325,7 +301,7 @@ export default function ScheduleClient({
             </button>
             <div className="profile-chip">
               {userData.image ? (
-                <Image src={userData.image} alt={userData.name} width={32} height={32} className="avatar" />
+                <img src={userData.image} alt={userData.name} className="avatar-img" />
               ) : (
                 <div className="avatar">{userInitials}</div>
               )}
@@ -411,7 +387,7 @@ export default function ScheduleClient({
                   icon="menu_book"
                   tone="yellow"
                   label="Total Mata Kuliah"
-                  value={`${stats.totalClasses} MK`}
+                  value={`${stats.totalCourses} MK`}
                 />
                 <StatCard
                   icon="assessment"
@@ -453,7 +429,7 @@ export default function ScheduleClient({
                 {todaySchedules.length > 0 ? (
                   <div className="session-cards">
                     {todaySchedules.map((schedule, index) => {
-                      const isCurrent = isCurrentClass(schedule.startTime, schedule.endTime);
+                      const isCurrent = isCurrentClass(schedule.dayOfWeek, schedule.startTime, schedule.endTime);
                       const tone = colorToneMap[schedule.color] || "blue";
                       
                       return (
@@ -496,7 +472,7 @@ export default function ScheduleClient({
                 message={message}
               />
               <CapacityCard totalSKS={stats.totalSKS} />
-              <SyncCard />
+              <CalendarSync initialStatus={calendarStatus} />
             </aside>
           </div>
         </main>
@@ -536,7 +512,7 @@ function WeeklyCalendar({
   currentDay: string;
   getDayIndex: (day: string) => number;
   getCalendarPosition: (start: string, end: string) => { top: number; height: number };
-  isCurrentClass: (start: string, end: string) => boolean;
+  isCurrentClass: (day: string, start: string, end: string) => boolean;
   formatTime: (time: string) => string;
   getCurrentTimePosition: () => number;
 }) {
@@ -547,7 +523,7 @@ function WeeklyCalendar({
       <div className="calendar-top">
         <div className="current-time">
           <i />
-          Waktu Sekarang: <strong>{new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB ({currentDay})</strong>
+          Waktu Sekarang: <strong suppressHydrationWarning>{new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB ({currentDay})</strong>
         </div>
         <div className="calendar-legend">
           <span><i className="legend-practical" />Praktikum</span>
@@ -589,7 +565,7 @@ function WeeklyCalendar({
                     .filter((schedule) => schedule.dayOfWeek === day)
                     .map((schedule) => {
                       const { top, height } = getCalendarPosition(schedule.startTime, schedule.endTime);
-                      const isCurrent = isCurrentClass(schedule.startTime, schedule.endTime);
+                      const isCurrent = isCurrentClass(schedule.dayOfWeek, schedule.startTime, schedule.endTime);
                       const tone = colorToneMap[schedule.color] || "blue";
                       
                       return (
@@ -609,7 +585,7 @@ function WeeklyCalendar({
                       );
                     })}
                   {day === currentDay && (
-                    <div className="now-line" style={{ top: getCurrentTimePosition() }}>
+                    <div className="now-line" suppressHydrationWarning style={{ top: getCurrentTimePosition() }}>
                       <i />
                     </div>
                   )}
@@ -972,22 +948,6 @@ function CapacityCard({ totalSKS }: { totalSKS: number }) {
       <div className="capacity-footer">
         <span>Tersisa {remaining} SKS<br />(Maksimal {maxSKS})</span>
         <b>Status:<br />{totalSKS >= 21 ? 'Optimal' : 'Baik'}</b>
-      </div>
-    </section>
-  );
-}
-
-function SyncCard() {
-  return (
-    <section className="sync-card">
-      <h3><Icon name="sync" /> Sinkronisasi Otomatis</h3>
-      <p>
-        Hubungkan kalender Kuliahin dengan Google Calendar atau Apple iCal di smartphone kamu
-        agar pengingat kelas berbunyi 15 menit sebelum perkuliahan dimulai.
-      </p>
-      <div>
-        <button type="button">Sinkronkan Kalender</button>
-        <button type="button">Panduan</button>
       </div>
     </section>
   );

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
+import { queueCalendarSync } from '@/lib/calendar';
 import { prisma } from '@/lib/prisma';
+import { parseScheduleRange } from '@/lib/utils';
 
 // GET - Get all schedules for user
 export async function GET(request: Request) {
@@ -65,6 +67,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const range = parseScheduleRange(dayOfWeek, startTime, endTime);
+    if (!range) {
+      return NextResponse.json(
+        { error: 'Jadwal tidak valid: jam selesai harus setelah jam mulai' },
+        { status: 400 }
+      );
+    }
+
     // Check if course already exists
     let course = await prisma.course.findFirst({
       where: {
@@ -83,50 +93,19 @@ export async function POST(request: Request) {
           sks: sks ? parseInt(sks) : null,
           lecturer: lecturer || null,
           color: color || 'blue',
-          // TEMPORARY: Comment out until Prisma regenerated
-          // totalSessions: totalSessions ? parseInt(totalSessions) : null,
-          // maxAbsences: maxAbsences ? parseInt(maxAbsences) : null,
+          totalSessions: totalSessions ? parseInt(totalSessions) : null,
+          maxAbsences: maxAbsences ? parseInt(maxAbsences) : null,
         }
       });
     }
-
-    // Parse time strings to Date objects
-    const parseTime = (timeStr: string, dayOfWeek: string) => {
-      // Get next occurrence of the day
-      const daysMap: Record<string, number> = {
-        'Minggu': 0, 'Senin': 1, 'Selasa': 2, 'Rabu': 3,
-        'Kamis': 4, 'Jumat': 5, 'Sabtu': 6
-      };
-      
-      const today = new Date();
-      const targetDay = daysMap[dayOfWeek];
-      const currentDay = today.getDay();
-      
-      let daysUntilTarget = targetDay - currentDay;
-      if (daysUntilTarget < 0) daysUntilTarget += 7;
-      
-      const targetDate = new Date(today);
-      targetDate.setDate(today.getDate() + daysUntilTarget);
-      
-      // Parse time (format: HH:MM or HH:MM AM/PM)
-      const [hourStr, minuteStr] = timeStr.split(':');
-      let hour = parseInt(hourStr);
-      const minute = parseInt(minuteStr) || 0;
-      
-      targetDate.setHours(hour, minute, 0, 0);
-      return targetDate;
-    };
-
-    const startDateTime = parseTime(startTime, dayOfWeek);
-    const endDateTime = parseTime(endTime, dayOfWeek);
 
     // Create schedule
     const schedule = await prisma.schedule.create({
       data: {
         courseId: course.id,
         dayOfWeek,
-        startTime: startDateTime,
-        endTime: endDateTime,
+        startTime: range.start,
+        endTime: range.end,
         room: room || null,
       },
       include: {
@@ -134,6 +113,7 @@ export async function POST(request: Request) {
       }
     });
 
+    queueCalendarSync(session.user.id);
     return NextResponse.json({ 
       success: true,
       schedule,
@@ -183,6 +163,7 @@ export async function DELETE(request: Request) {
       where: { id: scheduleId }
     });
 
+    queueCalendarSync(session.user.id);
     return NextResponse.json({ 
       success: true,
       message: 'Jadwal berhasil dihapus'
@@ -238,6 +219,7 @@ export async function PUT(request: Request) {
       }
     });
 
+    queueCalendarSync(session.user.id);
     return NextResponse.json({ 
       success: true,
       schedule: updated,

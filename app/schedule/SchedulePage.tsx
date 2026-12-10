@@ -1,8 +1,10 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { prisma } from '@/lib/prisma';
-import { formatDate, extractInitials, getCurrentSemester } from '@/lib/utils';
+import { formatDate, extractInitials, getCurrentSemester, getDayNameWIB, getMinutesOfDayWIB } from '@/lib/utils';
+import { getCalendarStatus } from '@/lib/calendar';
+import { orNull } from '@/lib/source-status';
 import ScheduleClient from './ScheduleClient';
 
 export default async function SchedulePage() {
@@ -23,6 +25,10 @@ export default async function SchedulePage() {
         include: {
           schedules: {
             orderBy: { startTime: 'asc' }
+          },
+          attendances: {
+            where: { status: 'hadir' },
+            select: { id: true }
           }
         }
       }
@@ -32,6 +38,8 @@ export default async function SchedulePage() {
   if (!user) {
     redirect('/login');
   }
+
+  const calendarStatus = await orNull(getCalendarStatus(userId));
 
   // Calculate total SKS
   const totalSKS = user.courses.reduce((sum, course) => sum + (course.sks || 0), 0);
@@ -43,15 +51,8 @@ export default async function SchedulePage() {
   const userInitials = extractInitials(user.name || 'User');
   
   // Get Indonesian day name
-  const dayOfWeek = today.toLocaleDateString('id-ID', { weekday: 'long' });
+  const dayOfWeek = getDayNameWIB(today);
   
-  console.log('🔍 DEBUG Schedule Page:', {
-    today: today.toString(),
-    dayOfWeek,
-    totalSchedules: user.courses.flatMap(c => c.schedules).length,
-    scheduleDays: user.courses.flatMap(c => c.schedules).map(s => s.dayOfWeek)
-  });
-
   // Transform schedules to usable format
   const schedulesData = user.courses.flatMap(course => 
     course.schedules.map(schedule => ({
@@ -70,9 +71,16 @@ export default async function SchedulePage() {
   );
 
   // Get today's schedules
-  const todaySchedules = schedulesData.filter(s => s.dayOfWeek === dayOfWeek);
+  const todaySchedules = schedulesData
+    .filter(s => s.dayOfWeek === dayOfWeek)
+    .sort((a, b) => getMinutesOfDayWIB(a.startTime) - getMinutesOfDayWIB(b.startTime));
 
   // Calculate stats
+  const totalAttendance = user.courses.reduce((sum, course) => {
+    const total = course.totalSessions || 0;
+    return sum + (total > 0 ? Math.min(100, (course.attendances.length / total) * 100) : 0);
+  }, 0);
+  const avgAttendance = user.courses.length > 0 ? totalAttendance / user.courses.length : 0;
   const totalClassesPerWeek = schedulesData.length;
   const totalHoursPerWeek = schedulesData.reduce((sum, schedule) => {
     const start = new Date(schedule.startTime);
@@ -88,21 +96,23 @@ export default async function SchedulePage() {
         nickname: user.nickname || null,
         email: user.email,
         image: user.image,
-        major: user.major || 'Teknik Informatika'
+        major: user.major || 'Jurusan belum diisi'
       }}
       schedules={schedulesData}
       todaySchedules={todaySchedules}
       stats={{
         totalSKS,
+        totalCourses: user.courses.length,
         totalClasses: totalClassesPerWeek,
         todayClasses: todaySchedules.length,
         totalHoursPerWeek: totalHoursPerWeek.toFixed(1),
-        avgAttendance: '0'
+        avgAttendance: avgAttendance.toFixed(1)
       }}
       formattedDate={formattedDate}
       semester={semester}
       userInitials={userInitials}
       currentDay={dayOfWeek}
+      calendarStatus={calendarStatus}
     />
   );
 }

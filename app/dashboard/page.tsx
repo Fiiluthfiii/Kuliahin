@@ -1,10 +1,15 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { prisma } from '@/lib/prisma';
-import { formatDate, extractInitials, getCurrentSemester } from '@/lib/utils';
+import { isOtherClass } from '@/lib/course-class';
+import { summarizeAttendance } from '@/lib/attendance';
+import { formatDate, extractInitials, getCurrentSemester, getDayNameWIB, getHourWIB, getMinutesOfDayWIB } from '@/lib/utils';
+import { getSourceStatuses } from '@/lib/source-status';
 import DashboardClient from './DashboardClient';
+import DashboardSync from './DashboardSync';
 import Image from 'next/image';
+import LogoutButton from "@/app/components/LogoutButton";
 
 type IconName =
   | "dashboard" | "calendar_today" | "check_box" | "photo_camera" | "menu_book" | "settings" | "logout"
@@ -25,7 +30,6 @@ const navItems: { label: string; icon: IconName; href: string }[] = [
 ];
 
 async function getDashboardData(userId: string) {
-  console.log("🔍 Fetching dashboard data for user:", userId);
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -48,28 +52,22 @@ async function getDashboardData(userId: string) {
     throw new Error('User not found');
   }
 
-  console.log("✅ User found:", user.email);
-  console.log("📚 Total courses:", user.courses.length);
-  console.log("🎓 NIM:", user.nim || 'Belum diisi');
-  console.log("📊 IPK:", user.ipk || 'Belum diisi');
 
-  const today = new Date();
-  const dayOfWeek = today.toLocaleDateString('id-ID', { weekday: 'long' });
+  const dayOfWeek = getDayNameWIB();
 
-  console.log("📅 Today is:", dayOfWeek);
 
   const todaySchedules = await prisma.schedule.findMany({
     where: {
       course: { userId: userId },
       dayOfWeek: dayOfWeek
     },
-    include: { course: true },
-    orderBy: { startTime: 'asc' }
+    include: { course: true }
   });
+  // Tanggal yang tersimpan berbeda-beda, jadi urutkan berdasarkan jamnya
+  todaySchedules.sort((a, b) => getMinutesOfDayWIB(a.startTime) - getMinutesOfDayWIB(b.startTime));
 
-  console.log("📋 Today's schedules:", todaySchedules.length);
 
-  const allTasks = await prisma.task.findMany({
+  const pendingTasks = await prisma.task.findMany({
     where: {
       userId: userId,
       status: { not: 'completed' }
@@ -78,55 +76,32 @@ async function getDashboardData(userId: string) {
     orderBy: { deadline: 'asc' }
   });
 
-  console.log("✏️ Pending tasks:", allTasks.length);
+  const allTasks = pendingTasks.filter((task) => !isOtherClass(task.title, task.course?.className));
 
-  const attendanceStats = await Promise.all(
-    user.courses.map(async (course) => {
-      // Use totalSessions from course settings (user input)
-      const totalSessions = course.totalSessions || 0;
-      const maxAbsences = course.maxAbsences || 0;
 
-      const attendedSessions = await prisma.attendance.findMany({
-        where: {
-          courseId: course.id,
-          userId: userId,
-          status: 'hadir'
-        }
-      });
+  // Ditampilkan di tab "Semua" supaya tugas yang baru dicentang bisa dibatalkan
+  const completedTasks = await prisma.task.findMany({
+    where: { userId: userId, status: 'completed' },
+    include: { course: true },
+    orderBy: { updatedAt: 'desc' },
+    take: 5
+  });
 
-      const attendedCount = attendedSessions.length;
-      const percentage = totalSessions > 0 ? (attendedCount / totalSessions) * 100 : 0;
-      
-      // Calculate remaining safe absences based on user's maxAbsences setting
-      const currentAbsences = totalSessions - attendedCount;
-      const remainingSafeAbsences = Math.max(0, maxAbsences - currentAbsences);
+  const attendanceStats = user.courses.map((course) => {
+    const { totalSessions, attended, remainingSafeAbsences, status, tone } = summarizeAttendance(course, course.attendances);
+    const percentage = totalSessions > 0 ? Math.min(100, (attended / totalSessions) * 100) : 0;
 
-      // Status based on percentage
-      let status = 'Bahaya';
-      let tone = 'red';
-      if (percentage >= 90) {
-        status = 'Sempurna';
-        tone = 'green';
-      } else if (percentage >= 80) {
-        status = 'Aman';
-        tone = 'blue';
-      } else if (percentage >= 75) {
-        status = 'Waspada';
-        tone = 'orange';
-      }
-
-      return {
-        courseId: course.id,
-        courseName: course.name,
-        percentage: totalSessions > 0 ? percentage.toFixed(0) : '0',
-        attended: attendedCount,
-        total: totalSessions,
-        remainingSafeAbsences,
-        status,
-        tone
-      };
-    })
-  );
+    return {
+      courseId: course.id,
+      courseName: course.name,
+      percentage: percentage.toFixed(0),
+      attended,
+      total: totalSessions,
+      remainingSafeAbsences,
+      status,
+      tone
+    };
+  });
 
   const totalAttendance = attendanceStats.reduce((sum, stat) => sum + parseFloat(stat.percentage), 0);
   const avgAttendance = user.courses.length > 0 ? totalAttendance / user.courses.length : 0;
@@ -150,7 +125,6 @@ async function getDashboardData(userId: string) {
     return diffDays > 7 && diffDays <= 14;
   });
 
-  console.log("📊 Dashboard data prepared successfully");
 
   return {
     user: {
@@ -174,7 +148,7 @@ async function getDashboardData(userId: string) {
       nextWeekTasksCount: nextWeekTasks.length
     },
     todaySchedules,
-    tasks: allTasks.slice(0, 5),
+    tasks: [...allTasks.slice(0, 5), ...completedTasks],
     attendanceStats,
     courses: user.courses
   };
@@ -184,16 +158,13 @@ export default async function DashboardPage() {
   // Get session from NextAuth
   const session = await getServerSession(authOptions);
   
-  console.log("🔐 Session check:", session ? "Authenticated" : "Not authenticated");
 
   // Redirect to login if not authenticated
   if (!session || !session.user) {
-    console.log("❌ No session, redirecting to login");
     redirect('/login');
   }
 
   const userId = session.user.id;
-  console.log("✅ Authenticated user ID:", userId);
 
   let dashboardData;
   
@@ -228,12 +199,14 @@ export default async function DashboardPage() {
     };
   }
 
+  const sourceStatuses = await getSourceStatuses(userId);
+
   const today = new Date();
   const formattedDate = formatDate(today);
   const semester = getCurrentSemester();
   const userInitials = extractInitials(dashboardData.user.name);
 
-  const hour = today.getHours();
+  const hour = getHourWIB(today);
   let greeting = 'Selamat pagi';
   if (hour >= 12 && hour < 15) greeting = 'Selamat siang';
   else if (hour >= 15 && hour < 18) greeting = 'Selamat sore';
@@ -272,11 +245,7 @@ export default async function DashboardPage() {
             <div>{semester}</div>
             <strong>{dashboardData.stats.totalSKS} SKS Aktif</strong>
           </div>
-          <form action="/api/auth/signout" method="POST">
-            <button className="logout-button" type="submit">
-              <Icon name="logout" /><span>Keluar</span>
-            </button>
-          </form>
+          <LogoutButton />
         </div>
       </aside>
 
@@ -303,7 +272,7 @@ export default async function DashboardPage() {
               )}
               <div>
                 <div className="profile-name">{dashboardData.user.name}</div>
-                <div className="profile-course">{dashboardData.user.major || 'Teknik Informatika'}</div>
+                <div className="profile-course">{dashboardData.user.major || 'Jurusan belum diisi'}</div>
               </div>
             </div>
           </div>
@@ -319,6 +288,8 @@ export default async function DashboardPage() {
             </h1>
             <p>"Disiplin adalah jembatan antara cita-cita dan pencapaian akademikmu."</p>
           </section>
+
+          <DashboardSync {...sourceStatuses} />
 
           <section className="stats-grid" aria-label="Ringkasan akademik">
             <article className="stat-card">
@@ -341,7 +312,7 @@ export default async function DashboardPage() {
               <div className="stat-value">{dashboardData.stats.pendingTasks} <small>Tugas</small></div>
               {dashboardData.stats.urgentTasksCount > 0 ? (
                 <div className="stat-status red-text">
-                  {dashboardData.stats.urgentTasksCount} pelitution deadline hari ini
+                  {dashboardData.stats.urgentTasksCount} tugas mendekati deadline
                 </div>
               ) : (
                 <div className="stat-status green-text">
@@ -359,9 +330,13 @@ export default async function DashboardPage() {
                 <span className="stat-icon mint"><Icon name="verified" /></span>
               </div>
               <div className="stat-value">{dashboardData.stats.avgAttendance}%</div>
-              <div className="stat-status green-text">
-                <b className="check-mark">✓</b> {parseFloat(dashboardData.stats.avgAttendance) >= 75 ? 'Perlu Perhatian' : 'Perlu Perhatian'}
-              </div>
+              {dashboardData.attendanceStats.some((stat) => stat.tone === 'red') ? (
+                <div className="stat-status red-text">Perlu Perhatian</div>
+              ) : (
+                <div className="stat-status green-text">
+                  <b className="check-mark">✓</b> Jatah absen aman
+                </div>
+              )}
               <div className="stat-footer">Tersedia cadangan dispensasi</div>
             </article>
             

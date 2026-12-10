@@ -1,8 +1,9 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { prisma } from '@/lib/prisma';
-import { formatDate, extractInitials, getCurrentSemester } from '@/lib/utils';
+import { formatDate, formatTime, formatTimeRange, extractInitials, getCurrentSemester, getMinutesOfDayWIB } from '@/lib/utils';
+import { isOtherClass } from '@/lib/course-class';
 import CoursesClient from './CoursesClient';
 
 export default async function CoursesPage() {
@@ -69,7 +70,7 @@ export default async function CoursesPage() {
       : 'Belum ada data';
     
     // Count active tasks (incomplete tasks for this course)
-    const activeTasks = course.tasks?.filter(t => t.status !== 'completed').length || 0;
+    const activeTasks = course.tasks.filter(t => !isOtherClass(t.title, course.className)).length;
     const taskText = activeTasks > 0 ? `${activeTasks} Tugas Aktif` : 'Tidak ada tugas';
     const taskTone = activeTasks > 0 ? 'red' : 'blue';
     const taskExtra = activeTasks > 0 ? 'Segera' : '';
@@ -77,11 +78,15 @@ export default async function CoursesPage() {
     return {
       id: course.id,
       code: course.code || 'N/A',
+      className: course.className,
       credits: `${course.sks || 0} SKS`,
       title: course.name,
       lecturer: course.lecturer || 'Dosen belum ditentukan',
       day: primarySchedule?.dayOfWeek || '-',
-      time: primarySchedule ? `${new Date(primarySchedule.startTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} - ${new Date(primarySchedule.endTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB` : '-',
+      time: primarySchedule ? formatTimeRange(primarySchedule.startTime, primarySchedule.endTime) : '-',
+      duration: primarySchedule
+        ? `${((getMinutesOfDayWIB(primarySchedule.endTime) - getMinutesOfDayWIB(primarySchedule.startTime)) / 60).toLocaleString('id-ID', { maximumFractionDigits: 1 })} Jam`
+        : '-',
       room: primarySchedule?.room || 'Ruang belum ditentukan',
       attendance: attendanceText,
       percent: attendancePercent,
@@ -109,8 +114,8 @@ export default async function CoursesPage() {
       count: dayCourses.length > 0 ? `${dayCourses.length} MK` : 'Libur',
       cards: dayCourses.map(course => {
         const daySchedule = course.schedules.find(s => s.dayOfWeek === day);
-        const startTime = daySchedule ? new Date(daySchedule.startTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
-        const endTime = daySchedule ? new Date(daySchedule.endTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+        const startTime = daySchedule ? formatTime(new Date(daySchedule.startTime)) : '';
+        const endTime = daySchedule ? formatTime(new Date(daySchedule.endTime)) : '';
         
         return {
           name: course.title,
@@ -141,7 +146,7 @@ export default async function CoursesPage() {
         nickname: user.nickname || null,
         email: user.email,
         image: user.image,
-        major: user.major || 'Teknik Informatika'
+        major: user.major || 'Jurusan belum diisi'
       }}
       courses={coursesData}
       weeklyData={weeklyData}

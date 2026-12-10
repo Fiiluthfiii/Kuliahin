@@ -1,3 +1,5 @@
+> **SUDAH SELESAI:** `totalSessions` dan `maxAbsences` sekarang tersimpan ke database. Langkah-langkah di bawah tidak perlu dijalankan lagi, kecuali mengisi ulang mata kuliah yang datanya masih kosong.
+
 # ⚠️ PENTING: DATA MAXABSENCES DAN TOTALSESSIONS BELUM TERSIMPAN
 
 ## Masalah Saat Ini

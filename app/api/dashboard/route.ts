@@ -1,14 +1,19 @@
 import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getDayNameWIB } from '@/lib/utils';
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+    // Selalu pakai ID dari sesi login, jangan dari parameter URL
+    const session = await getServerSession(authOptions);
 
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const userId = session.user.id;
 
     // Get user data
     const user = await prisma.user.findUnique({
@@ -36,8 +41,7 @@ export async function GET(request: Request) {
     }
 
     // Get today's date
-    const today = new Date();
-    const dayOfWeek = today.toLocaleDateString('id-ID', { weekday: 'long' });
+    const dayOfWeek = getDayNameWIB();
 
     // Get today's schedule
     const todaySchedules = await prisma.schedule.findMany({

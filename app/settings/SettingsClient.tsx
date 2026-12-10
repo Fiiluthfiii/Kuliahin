@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import Image from "next/image";
+import LogoutButton from "@/app/components/LogoutButton";
 
 type IconName = "dashboard" | "calendar_today" | "check_box" | "photo_camera" | "menu_book" | "settings" | "logout" | "search" | "notifications" | "person" | "school" | "business" | "calendar_month" | "camera_alt" | "lock" | "save" | "refresh" | "warning" | "cloud_done" | "close" | "verified";
 
@@ -44,6 +46,7 @@ interface SettingsClientProps {
   semester: string;
   userInitials: string;
   totalSKS: number;
+  googleLinked: boolean;
 }
 
 export default function SettingsClient({ 
@@ -51,7 +54,8 @@ export default function SettingsClient({
   formattedDate, 
   semester, 
   userInitials,
-  totalSKS 
+  totalSKS,
+  googleLinked
 }: SettingsClientProps) {
   const router = useRouter();
   const [tab, setTab] = useState<"personal" | "academic">("personal");
@@ -135,12 +139,7 @@ export default function SettingsClient({
             <div>{semester}</div>
             <strong>{totalSKS} SKS Aktif</strong>
           </div>
-          <form action="/api/auth/signout" method="POST">
-            <button className="logout-button" type="submit">
-              <Icon name="logout" />
-              <span>Keluar</span>
-            </button>
-          </form>
+          <LogoutButton />
         </div>
       </aside>
 
@@ -168,7 +167,7 @@ export default function SettingsClient({
               )}
               <div>
                 <div className="profile-name">{userData.name || 'User'}</div>
-                <div className="profile-course">{userData.major || 'Teknik Informatika'}</div>
+                <div className="profile-course">{userData.major || 'Jurusan belum diisi'}</div>
               </div>
             </div>
           </div>
@@ -200,6 +199,7 @@ export default function SettingsClient({
           <div className="settings-grid">
             <div className="settings-left">
               <ProfileCard userData={userData} totalSKS={totalSKS} />
+              <GoogleCard linked={googleLinked} />
               <DangerCard cacheCleared={cacheCleared} onClear={() => setCacheCleared(true)} />
             </div>
 
@@ -306,6 +306,24 @@ function ProfileCard({ userData, totalSKS }: { userData: UserData; totalSKS: num
   ); 
 }
 
+function GoogleCard({ linked }: { linked: boolean }) {
+  return (
+    <section className="google-card panel">
+      <h3>Login Google</h3>
+      <p>
+        {linked
+          ? "Akun Google sudah terhubung dan bisa dipakai untuk masuk."
+          : "Hubungkan akun Google supaya bisa masuk tanpa password."}
+      </p>
+      {!linked && (
+        <button className="new-task-button" type="button" onClick={() => signIn("google", { callbackUrl: "/settings" })}>
+          Hubungkan Akun Google
+        </button>
+      )}
+    </section>
+  );
+}
+
 function DangerCard({ cacheCleared, onClear }: { cacheCleared: boolean; onClear: () => void }) { 
   return (
     <section className="danger-card">
@@ -321,12 +339,7 @@ function DangerCard({ cacheCleared, onClear }: { cacheCleared: boolean; onClear:
       <button onClick={onClear} type="button">
         {cacheCleared ? "Cache Berhasil Dibersihkan" : "Reset Cache Sesi & Preferensi Lokal"}
       </button>
-      <form action="/api/auth/signout" method="POST">
-        <button className="danger-logout" type="submit">
-          <Icon name="logout" />
-          Keluar
-        </button>
-      </form>
+      <LogoutButton className="danger-logout" />
     </section>
   ); 
 }
@@ -348,7 +361,7 @@ function PersonalCard({ userData, onChange }: { userData: UserData; onChange: (f
           onChange={(v) => onChange('name', v)} 
           placeholder="Contoh: Dimas Pratama"
         />
-        <Field label="Email Kampus (SSO)" value={userData.email} locked google />
+        <Field label="Email Akun" value={userData.email} locked />
         <EditableField 
           label="Nomor WhatsApp" 
           value={userData.whatsapp} 

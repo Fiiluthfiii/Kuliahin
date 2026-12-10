@@ -32,6 +32,10 @@ model User {
   attendances   Attendance[]
   accounts      Account[]
   sessions      Session[]
+  moodleConnection MoodleConnection?
+  classroomConnection ClassroomConnection?
+  calendarConnection CalendarConnection?
+  importedTasks ImportedTask[]
   createdAt     DateTime     @default(now())
 }
 
@@ -41,6 +45,7 @@ model Course {
   user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   name            String
   code            String?
+  className       String?      // Kelas pengguna (misal: A, 3B, IF-45-01), untuk menyaring tugas kelas lain
   lecturer        String?
   sks             Int?
   color           String?
@@ -78,6 +83,61 @@ model Task {
   status      String    @default("todo")
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  importedTask ImportedTask?
+}
+
+// Link ekspor kalender Moodle milik pengguna
+model MoodleConnection {
+  id           String    @id @default(uuid())
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  host         String
+  encryptedUrl String    // lihat lib/crypto.ts
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+// Izin Google Classroom milik pengguna
+model ClassroomConnection {
+  id             String    @id @default(uuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String    // akun Google yang dipakai, boleh berbeda dari akun Kuliahin
+  encryptedToken String    // refresh token, lihat lib/crypto.ts
+  lastSyncedAt   DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+// Izin membuat kalender "Kuliahin" di Google Calendar milik pengguna
+model CalendarConnection {
+  id             String    @id @default(uuid())
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String
+  encryptedToken String    // refresh token, lihat lib/crypto.ts
+  calendarId     String?   // kalender yang dibuat Kuliahin; kosong = belum dibuat
+  lastSyncedAt   DateTime?
+  lastError      String?
+  needsSync      Boolean   @default(false) // ada perubahan yang belum dikirim
+  lockedUntil    DateTime? // sinkronisasi sedang berjalan sampai paling lama waktu ini
+  createdAt      DateTime  @default(now())
+}
+
+// Penghubung tugas di Moodle/Classroom dengan tugas di Kuliahin, supaya sinkron ulang tidak membuat tugas ganda.
+// taskId kosong = tugas sudah dihapus pengguna dan tidak perlu diimpor lagi.
+model ImportedTask {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  uid            String
+  taskId         String?  @unique
+  task           Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  sourceTitle    String
+  sourceDeadline DateTime?
+  sourceDone     Boolean  @default(false)
+
+  @@unique([userId, uid])
+  @@map("MoodleTask") // nama tabel lama, dipertahankan
 }
 
 model Attendance {

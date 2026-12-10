@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import LogoutButton from "@/app/components/LogoutButton";
 import { useRouter } from "next/navigation";
 
 type IconName = "dashboard" | "calendar_today" | "check_box" | "photo_camera" | "menu_book" | "settings" | "logout" | "search" | "search_off" | "notifications" | "download" | "add" | "expand_more" | "grid_view" | "more_vert" | "access_time" | "location_on" | "school" | "assignment" | "check_circle" | "qr_code_scanner" | "folder_open" | "calendar_month" | "event_available" | "person" | "filter_alt" | "tune" | "close" | "save" | "delete";
@@ -21,11 +22,13 @@ interface UserData {
 interface CourseData {
   id: string;
   code: string;
+  className: string | null;
   credits: string;
   title: string;
   lecturer: string;
   day: string;
   time: string;
+  duration: string;
   room: string;
   attendance: string;
   percent: number;
@@ -97,6 +100,7 @@ export default function CoursesClient({
   // Form state
   const [courseName, setCourseName] = useState("");
   const [courseCode, setCourseCode] = useState("");
+  const [courseClass, setCourseClass] = useState("");
   const [courseSks, setCourseSks] = useState("3");
   const [courseLecturer, setCourseLecturer] = useState("");
   const [courseColor, setCourseColor] = useState("blue");
@@ -138,6 +142,27 @@ export default function CoursesClient({
     }
   };
 
+  const handleSetClass = async (courseId: string, courseName: string, current: string | null) => {
+    const className = prompt(
+      `Kelas Anda di "${courseName}" (misalnya A, 3B, atau IF-45-01).\n\nTugas yang judulnya menyebut kelas lain akan disembunyikan. Kosongkan untuk menampilkan semuanya.`,
+      current ?? ""
+    );
+    if (className === null) return;
+
+    try {
+      const response = await fetch('/api/courses', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: courseId, className }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      router.refresh();
+    } catch (error: any) {
+      alert('Gagal menyimpan kelas: ' + (error.message || 'Silakan coba lagi.'));
+    }
+  };
+
   const handleAddCourse = async () => {
     if (!courseName.trim()) {
       alert("Nama mata kuliah harus diisi!");
@@ -155,22 +180,18 @@ export default function CoursesClient({
       return;
     }
 
+    if (!scheduleStartTime || !scheduleEndTime || scheduleEndTime <= scheduleStartTime) {
+      alert("Jam selesai harus setelah jam mulai!");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      // Create datetime objects for schedule times
-      const today = new Date();
-      const startDateTime = new Date(today);
-      const [startHour, startMinute] = scheduleStartTime.split(':');
-      startDateTime.setHours(parseInt(startHour), parseInt(startMinute), 0, 0);
-
-      const endDateTime = new Date(today);
-      const [endHour, endMinute] = scheduleEndTime.split(':');
-      endDateTime.setHours(parseInt(endHour), parseInt(endMinute), 0, 0);
-
       const payload = {
         name: courseName,
         code: courseCode || null,
+        className: courseClass,
         sks: parseInt(courseSks),
         lecturer: courseLecturer || null,
         color: courseColor,
@@ -179,13 +200,12 @@ export default function CoursesClient({
         maxAbsences: parseInt(maxAbsences),
         schedules: [{
           dayOfWeek: scheduleDay,
-          startTime: startDateTime.toISOString(),
-          endTime: endDateTime.toISOString(),
+          startTime: scheduleStartTime,
+          endTime: scheduleEndTime,
           room: scheduleRoom || null
         }]
       };
 
-      console.log('Sending payload:', payload);
 
       const response = await fetch('/api/courses', {
         method: 'POST',
@@ -196,7 +216,6 @@ export default function CoursesClient({
       });
 
       const result = await response.json();
-      console.log('API Response:', result);
 
       if (!response.ok) {
         throw new Error(result.error || 'Failed to add course');
@@ -205,6 +224,7 @@ export default function CoursesClient({
       // Success! Reset form
       setCourseName("");
       setCourseCode("");
+      setCourseClass("");
       setCourseSks("3");
       setCourseLecturer("");
       setCourseColor("blue");
@@ -233,7 +253,7 @@ export default function CoursesClient({
   const visibleCourses = useMemo(() => 
     courses.filter((course) =>
       `${course.title} ${course.code} ${course.lecturer}`.toLowerCase().includes(query.toLowerCase()) &&
-      (day === "Semua" || course.day === day)
+      (day === "Semua" || course.schedules.some((schedule) => schedule.dayOfWeek === day))
     ),
     [courses, query, day]
   );
@@ -273,10 +293,7 @@ export default function CoursesClient({
             <div>{semester}</div>
             <strong>{stats.totalSKS} SKS Aktif</strong>
           </div>
-          <button className="logout-button" type="button">
-            <Icon name="logout" />
-            <span>Keluar</span>
-          </button>
+          <LogoutButton />
         </div>
       </aside>
 
@@ -300,13 +317,7 @@ export default function CoursesClient({
             </button>
             <div className="profile-chip">
               {userData.image ? (
-                <Image
-                  src={userData.image}
-                  alt={userData.name}
-                  width={32}
-                  height={32}
-                  className="avatar"
-                />
+                <img src={userData.image} alt={userData.name} className="avatar-img" />
               ) : (
                 <div className="avatar">{userInitials}</div>
               )}
@@ -396,6 +407,7 @@ export default function CoursesClient({
                   key={course.id} 
                   {...course} 
                   onDelete={handleDeleteCourse}
+                  onSetClass={handleSetClass}
                   isDeleting={deletingCourseId === course.id}
                 />
               ))}
@@ -470,6 +482,16 @@ export default function CoursesClient({
                 </label>
               </div>
               <label className="modal-label">
+                Kelas (opsional, untuk menyaring tugas kelas lain)
+                <input
+                  placeholder="Contoh: A, 3B, atau IF-45-01"
+                  maxLength={20}
+                  value={courseClass}
+                  onChange={(e) => setCourseClass(e.target.value)}
+                  disabled={isSubmitting}
+                />
+              </label>
+              <label className="modal-label">
                 Dosen Pengampu Utama
                 <div className="modal-input-icon">
                   <Icon name="person" />
@@ -521,8 +543,8 @@ export default function CoursesClient({
                     onClick={() => !isSubmitting && setCourseColor('blue')}
                   />
                   <i 
-                    className={courseColor === 'violet' ? 'violet selected' : 'violet'} 
-                    onClick={() => !isSubmitting && setCourseColor('violet')}
+                    className={courseColor === 'purple' ? 'violet selected' : 'violet'} 
+                    onClick={() => !isSubmitting && setCourseColor('purple')}
                   />
                   <i 
                     className={courseColor === 'orange' ? 'orange selected' : 'orange'} 
@@ -637,11 +659,13 @@ export default function CoursesClient({
 function CourseCard({
   id,
   code,
+  className,
   credits,
   title,
   lecturer,
   day,
   time,
+  duration,
   room,
   attendance,
   percent,
@@ -650,8 +674,10 @@ function CourseCard({
   taskExtra,
   color,
   onDelete,
+  onSetClass,
   isDeleting
 }: CourseData & { 
+  onSetClass: (id: string, name: string, current: string | null) => void;
   onDelete: (id: string, name: string) => void; 
   isDeleting: boolean;
 }) {
@@ -663,6 +689,15 @@ function CourseCard({
         <div>
           <b>{code}</b>
           <span>{credits}</span>
+          <button
+            type="button"
+            className="course-class-button"
+            onClick={() => onSetClass(id, title, className)}
+            disabled={isDeleting}
+            title="Tugas yang judulnya menyebut kelas lain disembunyikan"
+          >
+            {className ? `Kelas ${className}` : "+ Isi Kelas"}
+          </button>
           <i />
         </div>
         <div style={{ position: 'relative' }}>
@@ -752,7 +787,7 @@ function CourseCard({
             {room}
           </span>
         </div>
-        <small>2.5 Jam</small>
+        <small>{duration}</small>
       </div>
       <div className="attendance-label">
         <span>Kehadiran Mahasiswa</span>

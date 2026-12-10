@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { prisma } from '@/lib/prisma';
 import { formatDate, extractInitials, getCurrentSemester } from '@/lib/utils';
 import SettingsClient from './SettingsClient';
@@ -9,21 +9,19 @@ export default async function SettingsPage() {
   // Get session from NextAuth
   const session = await getServerSession(authOptions);
   
-  console.log("🔐 Settings - Session check:", session ? "Authenticated" : "Not authenticated");
 
   // Redirect to login if not authenticated
   if (!session || !session.user) {
-    console.log("❌ No session, redirecting to login");
     redirect('/login');
   }
 
   const userId = session.user.id;
-  console.log("✅ Authenticated user ID:", userId);
 
   // Fetch user data with courses
   const user = await prisma.user.findUnique({
     where: { id: userId },
     include: {
+      accounts: { where: { provider: 'google' }, select: { id: true } },
       courses: {
         include: {
           schedules: true
@@ -37,10 +35,6 @@ export default async function SettingsPage() {
     redirect('/login');
   }
 
-  console.log("✅ User data fetched:", user.email);
-  console.log("📊 NIM:", user.nim || 'Belum diisi');
-  console.log("📊 Major:", user.major || 'Belum diisi');
-  console.log("📊 IPK:", user.ipk || 'Belum diisi');
 
   const today = new Date();
   const formattedDate = formatDate(today);
@@ -74,6 +68,7 @@ export default async function SettingsPage() {
       semester={semester}
       userInitials={userInitials}
       totalSKS={totalSKS}
+      googleLinked={user.accounts.length > 0}
     />
   );
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { r2Client } from '@/lib/r2';
+import { authOptions } from '@/lib/auth';
+import { isR2Configured, r2Client } from '@/lib/r2';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 
 export async function POST(request: Request) {
@@ -10,6 +10,13 @@ export async function POST(request: Request) {
     
     if (!session || !session.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!isR2Configured()) {
+      return NextResponse.json(
+        { error: 'Penyimpanan foto (Cloudflare R2) belum dikonfigurasi. Isi variabel R2_* di file .env terlebih dahulu.' },
+        { status: 503 }
+      );
     }
 
     const formData = await request.formData();
@@ -25,15 +32,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'File harus berupa gambar' }, { status: 400 });
     }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      return NextResponse.json({ error: 'Ukuran file maksimal 5MB' }, { status: 400 });
+    // Validate file size (foto profil 5MB, bukti presensi 10MB)
+    const maxSizeMB = type === 'profile' ? 5 : 10;
+    if (file.size > maxSizeMB * 1024 * 1024) {
+      return NextResponse.json({ error: `Ukuran file maksimal ${maxSizeMB}MB` }, { status: 400 });
     }
 
     // Generate unique key
     const timestamp = Date.now();
     const userId = session.user.id;
-    const fileExt = file.name.split('.').pop() || 'jpg';
+    const fileExt = /\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1].toLowerCase() || 'jpg';
     const key = type === 'profile' 
       ? `profiles/${userId}/${timestamp}.${fileExt}`
       : `attendance/${userId}/${timestamp}.${fileExt}`;
@@ -43,25 +51,29 @@ export async function POST(request: Request) {
 
     // Upload to R2
     const command = new PutObjectCommand({
-      Bucket: process.env.R2_BUCKET,
+      Bucket: process.env.R2_BUCKET_NAME,
       Key: key,
       Body: buffer,
       ContentType: file.type,
     });
 
-    await r2Client.send(command);
+    try {
+      await r2Client.send(command);
+    } catch (error) {
+      console.error('❌ R2 upload failed:', error);
+      return NextResponse.json(
+        { error: 'Foto gagal dikirim ke penyimpanan. Periksa pengaturan R2 atau coba lagi nanti.' },
+        { status: 502 }
+      );
+    }
 
-    const publicUrl = `${process.env.R2_PUBLIC_URL}/${key}`;
-
-    console.log('✅ Photo uploaded:', key);
 
     return NextResponse.json({
       success: true,
-      key,
-      url: publicUrl
+      key
     });
   } catch (error) {
     console.error('❌ Error uploading photo:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'Terjadi kesalahan saat mengunggah foto' }, { status: 500 });
   }
 }

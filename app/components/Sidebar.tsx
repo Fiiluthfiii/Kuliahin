@@ -1,8 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/auth';
 import { getCurrentSemester } from '@/lib/utils';
 import Image from 'next/image';
+import LogoutButton from "@/app/components/LogoutButton";
 
 type IconName = "dashboard" | "calendar_today" | "check_box" | "photo_camera" | "menu_book" | "settings" | "logout";
 
@@ -73,12 +74,7 @@ export default async function Sidebar({ activeItem = "Dashboard" }: SidebarProps
           <div>{semester}</div>
           <strong>{totalSKS} SKS Aktif</strong>
         </div>
-        <form action="/api/auth/signout" method="POST">
-          <button className="logout-button" type="submit">
-            <Icon name="logout" />
-            <span>Keluar</span>
-          </button>
-        </form>
+        <LogoutButton />
       </div>
     </aside>
   );
