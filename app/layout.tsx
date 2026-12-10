@@ -3,6 +3,8 @@ import "./globals.css";
 import "./course-modal.css";
 import "./task-sources.css";
 import "./task-board.css";
+import "./profile-photo.css";
+import "./dashboard/today.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {

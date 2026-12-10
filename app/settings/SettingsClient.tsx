@@ -6,6 +6,8 @@ import { signIn } from "next-auth/react";
 import Image from "next/image";
 import LogoutButton from "@/app/components/LogoutButton";
 
+import ProfilePhoto from "./ProfilePhoto";
+
 type IconName = "dashboard" | "calendar_today" | "check_box" | "photo_camera" | "menu_book" | "settings" | "logout" | "search" | "notifications" | "person" | "school" | "business" | "calendar_month" | "camera_alt" | "lock" | "save" | "refresh" | "warning" | "cloud_done" | "close" | "verified";
 
 function Icon({ name, className = "" }: { name: IconName; className?: string }) { 
@@ -198,7 +200,15 @@ export default function SettingsClient({
 
           <div className="settings-grid">
             <div className="settings-left">
-              <ProfileCard userData={userData} totalSKS={totalSKS} />
+              <ProfileCard
+                userData={userData}
+                totalSKS={totalSKS}
+                initials={userInitials}
+                onPhotoChange={(image) => {
+                  setUserData((prev) => ({ ...prev, image }));
+                  router.refresh();
+                }}
+              />
               <GoogleCard linked={googleLinked} />
               <DangerCard cacheCleared={cacheCleared} onClear={() => setCacheCleared(true)} />
             </div>
@@ -257,19 +267,17 @@ export default function SettingsClient({
   );
 }
 
-function ProfileCard({ userData, totalSKS }: { userData: UserData; totalSKS: number }) { 
+interface ProfileCardProps {
+  userData: UserData;
+  totalSKS: number;
+  initials: string;
+  onPhotoChange: (image: string | null) => void;
+}
+
+function ProfileCard({ userData, totalSKS, initials, onPhotoChange }: ProfileCardProps) { 
   return (
     <section className="profile-card panel">
-      <div className="profile-photo-wrap">
-        <img 
-          src={userData.image || "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=300&q=85"} 
-          alt={userData.name} 
-        />
-        <button type="button" aria-label="Ganti foto">
-          <Icon name="camera_alt" />
-        </button>
-      </div>
-      <p className="photo-help">Format JPG / PNG, maks. 5MB</p>
+      <ProfilePhoto image={userData.image} name={userData.name} initials={initials} onChange={onPhotoChange} />
       <h2>{userData.name || 'Nama Pengguna'}</h2>
       <div className="profile-identifiers">
         <span>{userData.nim || 'Belum diisi'}</span>

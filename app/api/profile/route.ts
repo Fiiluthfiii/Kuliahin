@@ -86,9 +86,6 @@ export async function PATCH(request: Request) {
 
     // Basic fields
     addStringField('name', body.name);
-    if (body.image !== undefined) {
-      updateData.image = body.image;
-    }
     
     // Academic text fields
     addStringField('nim', body.nim);

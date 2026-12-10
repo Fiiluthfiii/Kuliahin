@@ -105,11 +105,6 @@ export function isScheduleNow(startTime: Date | string, endTime: Date | string):
   return now >= getMinutesOfDayWIB(startTime) && now <= getMinutesOfDayWIB(endTime);
 }
 
-export function isScheduleUpcoming(startTime: Date): boolean {
-  const diffMinutes = getMinutesOfDayWIB(startTime) - getMinutesOfDayWIB();
-  return diffMinutes > 0 && diffMinutes <= 6 * 60; // Upcoming dalam 6 jam ke depan
-}
-
 // Moodle mengirim sebagian teksnya dengan entitas HTML, mis. "&amp;"
 export function decodeEntities(text: string): string {
   const entities: Record<string, string> = { lt: '<', gt: '>', quot: '"', '#39': "'", '#039': "'", nbsp: ' ', amp: '&' };

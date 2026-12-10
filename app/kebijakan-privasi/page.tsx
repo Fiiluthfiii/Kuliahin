@@ -47,7 +47,7 @@ export default function PrivacyPage() {
             <><b>Akun:</b> nama, email, dan kata sandi dalam bentuk acak (hash). Bila masuk dengan Google, Kuliahin menerima nama, email, dan foto profil Google.</>,
             <><b>Profil yang Anda isi sendiri:</b> misalnya NIM, kampus, program studi, IPK, nomor WhatsApp, dan bio.</>,
             <><b>Data kuliah:</b> mata kuliah, jadwal, tugas, dan catatan kehadiran.</>,
-            <><b>Foto bukti kehadiran</b> yang Anda unggah. Foto disimpan secara privat dan hanya bisa dibuka lewat akun Anda.</>,
+            <><b>Foto profil dan foto bukti kehadiran</b> yang Anda unggah. Foto disimpan secara privat dan hanya bisa dibuka lewat akun Anda.</>,
             <><b>Link kalender e-learning (Moodle)</b>, bila dihubungkan. Link ini disimpan terenkripsi dan hanya dipakai untuk mengambil tugas Anda.</>,
             <><b>Token izin Google</b>, bila Classroom atau Calendar dihubungkan. Token disimpan terenkripsi.</>,
           ]} />

@@ -1,121 +1,267 @@
 import Image from "next/image";
+import LandingNav from "./LandingNav";
+import styles from "./landing.module.css";
+
+// Seluruh isi kartu hari, tugas, dan absen di halaman ini adalah contoh tampilan
+const WEEK: { day: string; classes: { time: string; name: string; room: string; state?: string }[]; deadline?: string; today?: boolean }[] = [
+  {
+    day: "Senin",
+    classes: [
+      { time: "07.30", name: "Basis Data", room: "GK1 204" },
+      { time: "13.00", name: "Statistika", room: "GK2 310" },
+    ],
+  },
+  { day: "Selasa", classes: [{ time: "09.15", name: "Jaringan Komputer", room: "Lab 3" }], deadline: "Laporan 3, 23.59" },
+  {
+    day: "Rabu",
+    today: true,
+    classes: [
+      { time: "07.30", name: "Metodologi Penelitian", room: "GK1 118", state: "Hadir" },
+      { time: "10.00", name: "Rekayasa Perangkat Lunak", room: "GK2 302", state: "Berlangsung" },
+    ],
+    deadline: "Esai Metodologi, 17.00",
+  },
+  { day: "Kamis", classes: [{ time: "13.00", name: "Praktikum Basis Data", room: "Lab 1" }] },
+  {
+    day: "Jumat",
+    classes: [
+      { time: "09.15", name: "Sistem Informasi", room: "Online" },
+      { time: "13.00", name: "Etika Profesi", room: "GK2 222" },
+    ],
+    deadline: "Kuis, 10.00",
+  },
+];
+
+const IMPORTED = [
+  { title: "Laporan Praktikum 3", source: "Moodle", due: "Besok, 23.59" },
+  { title: "Esai Metodologi", source: "Classroom", due: "Rabu, 17.00" },
+  { title: "Tugas Kelas RB", source: "Moodle", due: "Kelas lain, disembunyikan", hidden: true },
+  { title: "Kuis Sistem Informasi", source: "Classroom", due: "Jumat, 10.00" },
+];
+
+// h = hadir, a = tidak hadir, selain itu belum berlangsung
+const ATTENDANCE = [
+  { name: "Basis Data", sessions: "hhhhhhahhh", quota: 3 },
+  { name: "Jaringan Komputer", sessions: "hhhahhahha", quota: 3 },
+  { name: "Statistika", sessions: "hhhhhhhhh", quota: 3 },
+];
+const TOTAL_SESSIONS = 14;
+
+const STEPS = [
+  { title: "Isi mata kuliah", text: "Masukkan nama, kelas, hari, dan jam. Cukup sekali di awal semester." },
+  { title: "Hubungkan sumber tugas", text: "Tempel link kalender Moodle, atau beri izin Google Classroom." },
+  { title: "Kirim ke kalender HP", text: "Hubungkan Google Calendar supaya pengingat muncul di ponsel." },
+];
+
+const QUESTIONS = [
+  { q: "Apakah bisa dipakai di kampus saya?", a: "Bisa, selama Anda mengisi mata kuliah sendiri. Pengambilan tugas otomatis tersedia untuk kampus yang memakai Moodle dengan fitur ekspor kalender, dan untuk kelas di Google Classroom." },
+  { q: "Apakah Kuliahin bisa mengumpulkan atau mengubah tugas saya?", a: "Tidak. Dari Moodle dan Classroom, Kuliahin hanya membaca judul, deskripsi, deadline, dan status pengumpulan." },
+  { q: "Apakah kalender pribadi saya ikut terbaca?", a: "Tidak. Izin yang diminta hanya untuk kalender bernama “Kuliahin” yang dibuat aplikasi ini. Acara pribadi Anda tidak bisa diakses." },
+  { q: "Siapa yang bisa melihat foto bukti kehadiran?", a: "Hanya Anda. Foto disimpan di penyimpanan privat dan dibuka lewat akun Anda." },
+  { q: "Apakah perlu akun Google?", a: "Tidak wajib. Anda bisa mendaftar dengan email dan kata sandi. Akun Google hanya diperlukan untuk Classroom dan Google Calendar." },
+];
+
+const FOOTER_LINKS = [
+  {
+    title: "Fitur",
+    links: [
+      { href: "#tugas", label: "Tugas otomatis" },
+      { href: "#absen", label: "Jatah absen" },
+      { href: "#kalender", label: "Google Calendar" },
+    ],
+  },
+  {
+    title: "Akun",
+    links: [
+      { href: "/login", label: "Masuk" },
+      { href: "/register", label: "Daftar gratis" },
+    ],
+  },
+  {
+    title: "Bantuan",
+    links: [
+      { href: "#tanya", label: "Tanya jawab" },
+      { href: "/kebijakan-privasi", label: "Kebijakan Privasi" },
+      ...(process.env.CONTACT_EMAIL ? [{ href: `mailto:${process.env.CONTACT_EMAIL}`, label: "Hubungi kami" }] : []),
+    ],
+  },
+];
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col" suppressHydrationWarning>
-      {/* Header */}
-      <header className="bg-white border-b border-[#E2E8F0]">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Image 
-              src="/images/logos/LOGO-KULIAHIN.png" 
-              alt="Logo Kuliahin" 
-              width={40} 
-              height={40}
-              className="object-contain"
-            />
-            <span className="text-xl font-bold text-[#0F172A]">Kuliahin</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <a href="/login" className="px-4 py-2 text-sm font-semibold text-[#4338CA] hover:text-[#3730A3] transition-colors">
-              Masuk
-            </a>
-            <a href="/register" className="px-4 py-2 bg-[#4338CA] hover:bg-[#3730A3] text-white text-sm font-semibold rounded-lg transition-colors">
-              Daftar Gratis
-            </a>
-          </div>
-        </div>
-      </header>
+    <div className={styles.page}>
+      <LandingNav />
 
-      {/* Hero Section */}
-      <main className="flex-1 flex items-center justify-center bg-gradient-to-br from-[#F8FAFC] via-[#EEF2FF] to-[#E0E7FF]">
-        <div className="max-w-4xl mx-auto px-4 py-16 text-center">
-          <div className="inline-block px-3 py-1 bg-white/80 rounded-full text-xs font-bold text-[#4338CA] uppercase tracking-wide mb-6">
-            Platform Akademik Mahasiswa
-          </div>
-          
-          <h1 className="text-4xl lg:text-5xl font-extrabold text-[#0F172A] mb-6 leading-tight">
-            Kelola Jadwal Kuliah, Tugas & Kehadiran dalam{' '}
-            <span className="text-[#4338CA]">Satu Platform</span>
-          </h1>
-          
-          <p className="text-lg text-[#475569] mb-8 max-w-2xl mx-auto">
-            Ambil tugas dari Moodle dan Google Classroom, pantau batas absen, simpan bukti kehadiran, lalu kirim jadwal dan deadline ke Google Calendar.
+      <main>
+        <section className={styles.hero}>
+          <h1>Semua urusan kuliah, <span>di satu tempat</span></h1>
+          <p>
+            Jadwal, tugas dari Moodle dan Google Classroom, serta sisa jatah absen.
+            Pengingatnya langsung masuk ke ponsel.
           </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-            <a href="/register" className="px-8 py-3 bg-[#4338CA] hover:bg-[#3730A3] text-white font-bold rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl flex items-center gap-2">
-              Mulai Gratis Sekarang
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-            </a>
-            <a href="/login" className="px-8 py-3 bg-white hover:bg-gray-50 text-[#4338CA] font-bold rounded-xl transition-all duration-200 shadow-md hover:shadow-lg border-2 border-[#4338CA]">
-              Sudah Punya Akun? Masuk
-            </a>
+          <div className={styles.actions}>
+            <a href="/register" className={styles.buttonLarge}>Mulai gratis</a>
+            <a href="#tugas" className={styles.buttonPlain}>Lihat cara kerjanya</a>
           </div>
+          <WeekFan />
+        </section>
 
-          {/* Features Grid */}
-          <div className="grid md:grid-cols-3 gap-6 mt-16">
-            <div className="bg-white rounded-2xl p-6 shadow-lg">
-              <div className="w-12 h-12 bg-[#EEF2FF] rounded-xl flex items-center justify-center mx-auto mb-4">
-                <svg className="w-6 h-6 text-[#4338CA]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-              </div>
-              <h3 className="font-bold text-[#0F172A] mb-2">Jadwal Terstruktur</h3>
-              <p className="text-sm text-[#475569]">Tampilan kalender mingguan, dengan pengingat sebelum kelas lewat Google Calendar</p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-6 shadow-lg">
-              <div className="w-12 h-12 bg-[#ECFDF5] rounded-xl flex items-center justify-center mx-auto mb-4">
-                <svg className="w-6 h-6 text-[#047857]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              </div>
-              <h3 className="font-bold text-[#0F172A] mb-2">Bukti Kehadiran Foto</h3>
-              <p className="text-sm text-[#475569]">Dokumentasi kehadiran dengan foto tersimpan aman di Cloudflare R2</p>
-            </div>
-
-            <div className="bg-white rounded-2xl p-6 shadow-lg">
-              <div className="w-12 h-12 bg-[#FEF2F2] rounded-xl flex items-center justify-center mx-auto mb-4">
-                <svg className="w-6 h-6 text-[#B91C1C]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                </svg>
-              </div>
-              <h3 className="font-bold text-[#0F172A] mb-2">Pelacak Deadline</h3>
-              <p className="text-sm text-[#475569]">Kelola tugas dengan prioritas, dengan pengingat deadline lewat Google Calendar</p>
-            </div>
+        <section id="tugas" className={styles.split}>
+          <div className={styles.copy}>
+            <h2>Tugas masuk sendiri, lengkap dengan deadlinenya</h2>
+            <p>
+              Hubungkan e-learning kampus dan Google Classroom satu kali. Tugas baru diperiksa otomatis
+              setiap 30 menit selama Kuliahin terbuka.
+            </p>
+            <ul className={styles.facts}>
+              <li>Tugas kelas lain disembunyikan, sesuai kelas yang Anda isi.</li>
+              <li>Tugas yang sudah dikumpulkan di Classroom ditandai selesai.</li>
+              <li>Tugas di luar e-learning bisa ditambahkan sendiri.</li>
+            </ul>
           </div>
-
-          {/* Integrasi */}
-          <div className="mt-16 flex items-center justify-center gap-4 sm:gap-8">
-            <div>
-              <div className="text-base sm:text-2xl font-extrabold text-[#4338CA]">Moodle</div>
-              <div className="text-xs sm:text-sm text-[#475569]">Tugas e-learning</div>
+          <div className={styles.inbox}>
+            <div className={styles.sources}>
+              <span>Moodle</span>
+              <span>Google Classroom</span>
             </div>
-            <div className="w-px h-12 bg-[#E2E8F0]"></div>
-            <div>
-              <div className="text-base sm:text-2xl font-extrabold text-[#4338CA]">Classroom</div>
-              <div className="text-xs sm:text-sm text-[#475569]">Tugas & status</div>
-            </div>
-            <div className="w-px h-12 bg-[#E2E8F0]"></div>
-            <div>
-              <div className="text-base sm:text-2xl font-extrabold text-[#4338CA]">Calendar</div>
-              <div className="text-xs sm:text-sm text-[#475569]">Jadwal & deadline</div>
-            </div>
+            <ul>
+              {IMPORTED.map((task) => (
+                <li key={task.title} className={task.hidden ? styles.hiddenTask : undefined}>
+                  <i aria-hidden="true" />
+                  <strong>{task.title}</strong>
+                  <span>{task.due}</span>
+                  <em>{task.source}</em>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+        </section>
+
+        <section id="absen" className={styles.attendance}>
+          <div className={styles.attendanceHead}>
+            <h2>Tahu persis sisa jatah absen di setiap mata kuliah</h2>
+            <p>Catat hadir, izin, sakit, atau alpa di tiap pertemuan. Foto papan tulis atau surat izin bisa disimpan sebagai bukti.</p>
+          </div>
+          <div className={styles.rows}>
+            {ATTENDANCE.map(({ name, sessions, quota }) => {
+              const left = quota - [...sessions].filter((session) => session === "a").length;
+              return (
+                <div key={name} className={styles.row}>
+                  <strong>{name}</strong>
+                  <div className={styles.sessions} role="img" aria-label={`${sessions.length} dari ${TOTAL_SESSIONS} pertemuan sudah dicatat`}>
+                    {Array.from({ length: TOTAL_SESSIONS }, (_, index) => (
+                      <i key={index} className={sessions[index] === "h" ? styles.present : sessions[index] === "a" ? styles.absent : undefined} />
+                    ))}
+                  </div>
+                  <span className={left === 0 ? styles.empty : undefined}>{left === 0 ? "Jatah habis" : `Sisa ${left} kali`}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className={styles.legend}>
+            <span><i className={styles.present} />Hadir</span>
+            <span><i className={styles.absent} />Tidak hadir</span>
+            <span><i />Belum berlangsung</span>
+          </p>
+        </section>
+
+        <section id="kalender" className={`${styles.split} ${styles.calendar}`}>
+          <div className={styles.phone} role="img" aria-label="Contoh pengingat di ponsel: kelas Basis Data 15 menit lagi dan deadline Laporan Praktikum besok">
+            <div className={styles.lock}>
+              <b>07.15</b>
+              <span>Senin, 14 September</span>
+            </div>
+            <div className={styles.alert}><strong>Basis Data</strong><span>15 menit lagi, GK1 204</span></div>
+            <div className={styles.alert}><strong>Tugas: Laporan Praktikum 3</strong><span>Besok, 23.59</span></div>
+          </div>
+          <div className={styles.copy}>
+            <h2>Pengingat muncul di ponsel lewat Google Calendar</h2>
+            <p>
+              Kuliahin membuat kalender terpisah berisi jadwal kuliah dan deadline tugas. Saat jadwal atau tugas
+              berubah, kalendernya ikut diperbarui.
+            </p>
+            <dl className={styles.times}>
+              <div><dt>15 menit</dt><dd>sebelum kelas dimulai</dd></div>
+              <div><dt>1 hari</dt><dd>sebelum deadline tugas</dd></div>
+              <div><dt>2 jam</dt><dd>sebelum deadline tugas</dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section className={styles.start}>
+          <h2>Siap dipakai dalam tiga langkah</h2>
+          <ol>
+            {STEPS.map((step) => (
+              <li key={step.title}>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="tanya" className={styles.questions}>
+          <h2>Tanya jawab</h2>
+          <div>
+            {QUESTIONS.map(({ q, a }) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.closing}>
+          <h2>Mulai dari jadwal minggu ini</h2>
+          <a href="/register" className={styles.buttonSun}>Buat akun gratis</a>
+        </section>
       </main>
 
-      {/* Footer */}
-      <footer className="bg-white border-t border-[#E2E8F0] py-6">
-        <div className="max-w-6xl mx-auto px-4 text-center text-sm text-[#94A3B8]">
-          <p>&copy; {new Date().getFullYear()} Kuliahin. Platform manajemen akademik untuk mahasiswa Indonesia.</p>
-          <a href="/kebijakan-privasi" className="mt-2 inline-block font-semibold text-[#4338CA] hover:underline">Kebijakan Privasi</a>
+      <footer className={styles.footer}>
+        <div className={styles.footerTop}>
+          <div className={styles.footerAbout}>
+            <a href="/" className={styles.brand}>
+              <span><Image src="/images/logos/LOGO-KULIAHIN.png" alt="" width={25} height={28} /></span>
+              Kuliahin
+            </a>
+            <p>Jadwal, tugas, dan absen kuliah untuk mahasiswa Indonesia.</p>
+          </div>
+          {FOOTER_LINKS.map(({ title, links }) => (
+            <nav key={title} aria-label={title}>
+              <h2>{title}</h2>
+              {links.map(({ href, label }) => <a key={label} href={href}>{label}</a>)}
+            </nav>
+          ))}
         </div>
+        <div className={styles.footerBottom}>
+          <span>© {new Date().getFullYear()} Kuliahin</span>
+          <a href="#">Kembali ke atas ↑</a>
+        </div>
+        <div aria-hidden="true" className={styles.wordmark}>Kuliahin</div>
       </footer>
     </div>
+  );
+}
+
+function WeekFan() {
+  return (
+    <ul className={styles.fan} aria-label="Contoh jadwal satu minggu">
+      {WEEK.map(({ day, classes, deadline, today }) => (
+        <li key={day} className={today ? styles.todayCard : undefined}>
+          <article>
+            <h2>{day}{today && <span>Hari ini</span>}</h2>
+            {classes.map(({ time, name, room, state }) => (
+              <div key={name} className={styles.class}>
+                <time>{time}</time>
+                <strong>{name}</strong>
+                <small>{room}{state && <b>{state}</b>}</small>
+              </div>
+            ))}
+            <p>{deadline ? <><span>Deadline</span>{deadline}</> : "Tidak ada deadline"}</p>
+          </article>
+        </li>
+      ))}
+    </ul>
   );
 }

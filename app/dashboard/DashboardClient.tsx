@@ -4,12 +4,13 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { checkPhoto, saveAttendance } from '@/lib/attendance';
 import { updateTask } from '@/lib/tasks';
-import { formatTimeRange, getTimeUntil, isScheduleNow, isScheduleUpcoming, formatDeadline, getPriorityLabel } from '@/lib/utils';
+import { formatTimeRange, isScheduleNow, formatDeadline, getPriorityLabel } from '@/lib/utils';
+import TodayClass from './TodayClass';
 
 type IconName =
   | "dashboard" | "calendar_today" | "check_box" | "photo_camera" | "menu_book" | "settings" | "logout"
   | "search" | "notifications" | "calendar_month" | "assignment_late" | "verified" | "school" | "arrow_forward"
-  | "location_on" | "person" | "meeting_room" | "schedule" | "info" | "add_a_photo" | "camera_alt";
+  | "location_on" | "person" | "meeting_room" | "schedule" | "info" | "add_a_photo" | "camera_alt" | "event_available";
 
 function Icon({ name, className = "" }: { name: IconName; className?: string }) {
   return <span aria-hidden="true" className={`material-icons ${className}`}>{name}</span>;
@@ -230,63 +231,30 @@ export default function DashboardClient({ todaySchedules, tasks, attendanceStats
               <i className="section-bar indigo-bar" />
               <div>
                 <h2>Jadwal Kuliah Hari Ini</h2>
-                <p>{formattedDate} <b>•</b> {todaySchedules.length} Sesi Pertemuan</p>
+                <p>{formattedDate} <b>•</b> {todaySchedules.length} kelas</p>
               </div>
             </div>
             <a className="text-link" href="/schedule">
               Lihat Kalender Lengkap <Icon name="arrow_forward" />
             </a>
           </div>
-          <div className="class-list">
-            {todaySchedules.length === 0 ? (
-              <div style={{ padding: '2rem', textAlign: 'center', color: '#666' }}>
-                Tidak ada jadwal kuliah hari ini
-              </div>
-            ) : (
-              todaySchedules.map((schedule) => {
-                const isNow = isScheduleNow(schedule.startTime, schedule.endTime);
-                const isUpcoming = !isNow && isScheduleUpcoming(schedule.startTime);
-                
-                return (
-                  <article key={schedule.id} className={`class-card ${isNow ? 'current' : isUpcoming ? 'upcoming' : ''}`}>
-                    <div className="class-info">
-                      <div className="class-meta">
-                        {isNow ? (
-                          <span className="pill live">● Sedang Berlangsung</span>
-                        ) : isUpcoming ? (
-                          <span className="pill upcoming-pill">Akan Datang</span>
-                        ) : null}
-                        <span className="time-pill">
-                          {formatTimeRange(schedule.startTime, schedule.endTime)} ({schedule.course.sks || 3} SKS)
-                        </span>
-                      </div>
-                      <h3>{schedule.course.name}</h3>
-                      <div className="class-details">
-                        <span>
-                          <Icon name="location_on" />
-                          {schedule.room || 'Ruang belum ditentukan'}
-                        </span>
-                        <span>
-                          <Icon name="person" />
-                          {schedule.course.lecturer || 'Dosen belum ditentukan'}
-                        </span>
-                      </div>
-                    </div>
-                    {isNow ? (
-                      <button className="primary-button attendance-button" type="button" onClick={() => { setSelectedScheduleId(schedule.id); openCamera(); }}>
-                        <Icon name="camera_alt" />Ambil Foto Absensi
-                      </button>
-                    ) : isUpcoming ? (
-                      <div className="countdown">
-                        <Icon name="schedule" />
-                        Mulai dalam {getTimeUntil(schedule.startTime)}
-                      </div>
-                    ) : null}
-                  </article>
-                );
-              })
-            )}
-          </div>
+          {todaySchedules.length === 0 ? (
+            <div className="today-empty">
+              <Icon name="event_available" />
+              <strong>Tidak ada kelas hari ini</strong>
+              <span>Waktunya mencicil tugas atau istirahat.</span>
+            </div>
+          ) : (
+            <ol className="today-list">
+              {todaySchedules.map((schedule) => (
+                <TodayClass
+                  key={schedule.id}
+                  schedule={schedule}
+                  onAttend={() => { setSelectedScheduleId(schedule.id); openCamera(); }}
+                />
+              ))}
+            </ol>
+          )}
         </section>
 
         <section className="panel tasks-panel">

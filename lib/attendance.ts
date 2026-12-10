@@ -1,3 +1,5 @@
+import { shrinkPhoto, uploadPhoto } from '@/lib/photo';
+
 export const ATTENDANCE_STATUSES = ['hadir', 'izin', 'sakit', 'alpa'] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 
@@ -68,41 +70,8 @@ export async function updateAttendance(id: string, changes: object): Promise<Att
   return data.attendance;
 }
 
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // Vercel menolak kiriman di atas 4,5 MB
-const MAX_PHOTO_SIDE = 2000;
-
-// Perkecil foto besar di browser sebelum diunggah. Foto yang tidak bisa dibaca browser dikirim apa adanya.
-async function shrinkPhoto(photo: File): Promise<File> {
-  if (photo.size <= 1.5 * 1024 * 1024) return photo;
-  try {
-    const image = await createImageBitmap(photo);
-    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(image.width, image.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(image.width * scale);
-    canvas.height = Math.round(image.height * scale);
-    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-    image.close();
-
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-    return blob && blob.size < photo.size ? new File([blob], 'foto.jpg', { type: 'image/jpeg' }) : photo;
-  } catch {
-    return photo;
-  }
-}
-
 export async function attachPhoto(id: string, photo: File): Promise<AttendanceData> {
-  const upload = await shrinkPhoto(photo);
-  if (upload.size > MAX_UPLOAD_BYTES) throw new Error('Foto terlalu besar. Pakai format JPG atau PNG, atau perkecil dulu fotonya.');
-
-  const formData = new FormData();
-  formData.append('photo', upload);
-  formData.append('type', 'attendance');
-
-  const res = await fetch('/api/upload-photo', { method: 'POST', body: formData });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Gagal mengunggah foto');
-
-  return updateAttendance(id, { photoKey: data.key });
+  return updateAttendance(id, { photoKey: await uploadPhoto(await shrinkPhoto(photo), 'attendance') });
 }
 
 interface NewAttendance {
